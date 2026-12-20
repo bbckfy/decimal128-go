@@ -1,0 +1,47 @@
+package decimal128
+
+import "testing"
+
+// The short path (a coefficient below 10^8, qExp -6 to 0) against the general writer
+// d128ToString: every coefficient below 200,000 and the edges of each power of ten to
+// 10^9, every qExp from -8 to 1, both signs, the auto and engineering styles, through
+// d128_format and through d128_formatInto at two offsets of a larger buffer.
+func TestFormatShortPathMatchesGeneralWriter(t *testing.T) {
+	coeffs := make([]int64, 0, 200_000+64)
+	for c := int64(0); c < 200_000; c++ {
+		coeffs = append(coeffs, c)
+	}
+	for p := int64(1_000_000); p <= 1_000_000_000; p *= 10 {
+		for d := int64(-3); d <= 3; d++ {
+			coeffs = append(coeffs, p+d)
+		}
+	}
+	var buf [const_FORMAT_INTO_ROOM + 3]byte
+	for _, style := range []int{const_FORMAT_AUTO, const_FORMAT_ENGINEERING} {
+		for qExp := -8; qExp <= 1; qExp++ {
+			for _, c := range coeffs {
+				for _, neg := range []bool{false, true} {
+					x := d128_negateIf(d128_fromInt64QExp_ctxnull(c, qExp, nil), neg)
+					want := d128ToString(x, style)
+					if got := d128_format(x, style); got != want {
+						t.Fatalf("d128_format(%dE%d, neg %v, style %d) = %q, want %q", c, qExp, neg, style, got, want)
+					}
+					for _, at := range []int{0, 3} {
+						for i := range buf {
+							buf[i] = 'x'
+						}
+						n := d128_formatInto(x, style, buf[at:])
+						if string(buf[at:at+n]) != want {
+							t.Fatalf("d128_formatInto(%dE%d, neg %v, style %d) at %d = %q, want %q", c, qExp, neg, style, at, buf[at:at+n], want)
+						}
+						for i := 0; i < at; i++ {
+							if buf[i] != 'x' {
+								t.Fatalf("d128_formatInto(%dE%d) at %d wrote before out", c, qExp, at)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}

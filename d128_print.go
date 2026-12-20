@@ -13,6 +13,7 @@ package decimal128
 import (
 	"encoding/binary"
 	"math/bits"
+	"runtime"
 	"unsafe"
 )
 
@@ -33,8 +34,104 @@ func withStringBuffer(length int, f func(p unsafe.Pointer)) string {
 	return unsafe.String(unsafe.SliceData(buf), length)
 }
 
-// d128_format renders `x` as text in `formatStyle`, one of the `FORMAT_*` styles.
+// ---- Short path: coefficient below 10^8, qExp from -6 to 0 ----
+//
+// Every style d128_format takes it for writes these values in plain notation: the
+// digits, with a point inside them or after "0." and zeros. The layout is go-decimal's
+// putShort128, and no branch depends on the value. render8Lane gives all eight digits,
+// zeros on the left, the last in the top byte. The tail of the output, its last eight
+// bytes right-aligned, is that lane with the digits before the point moved down a byte
+// to open its place; the head, its first bytes left-aligned, is the lane shifted down
+// past the digits not shown, with the digits after the point moved up a byte. The stores
+// write exactly the bytes of the result: three single bytes at the start, the middle and
+// the end cover every length up to three, and three 4-byte words at the same places
+// every length from four to ten. A result shorter than four sends the words to a scratch
+// buffer instead. The masks on the offsets change no value.
+//
+// The path is written out in d128_format and in d128_formatInto, as Go inlines neither
+// a function this size nor its layout and store halves; the string entry allocates the
+// exact length between the two halves. A change to one copy must be made in the other.
+// Go 1.26's dead auto elimination drops stores through a conditional select of a local's
+// address (golang/go#81863, fixed in later Go), here the three 4-byte stores through q;
+// runtime.KeepAlive(&scratch) after them keeps them. It emits no instruction; scratch is
+// then zeroed, as Go zeroes every local it keeps.
+
+const const_SHORT_COEFF uint64 = 100_000_000 // 10^8
+
+// Writes the 4 bytes of `w` to p[off..off+3], low byte first, on any host byte order.
+func storeFour(p unsafe.Pointer, off uint, w uint32) {
+	binary.LittleEndian.PutUint32((*[4]byte)(unsafe.Add(p, off))[:], w)
+}
+
+// d128_format renders `x` as text in `formatStyle`, one of the `FORMAT_*` styles. It
+// keeps only the short path; every other value goes to formatPastShortPath.
 func d128_format(x d128, formatStyle int) string {
+	if (formatStyle == const_FORMAT_AUTO || formatStyle == const_FORMAT_ENGINEERING) && d128_isFIN(x) {
+		cw := d128_u128(x)
+		qExp := d128_qExp(x)
+		if cw.dw1 == 0 && uint64(cw.dw0) < const_SHORT_COEFF &&
+			uint(qExp-const_MIN_PLAIN_EXPONENT) <= uint(-const_MIN_PLAIN_EXPONENT) {
+			s := uint(boolToInt64(d128_signFlag(x)))
+			c := uint64(cw.dw0)
+			if qExp == 0 && c < uint64(const_SMALL_INTEGER_MAXX) {
+				// The string entry returns the small integers' shared strings, as before.
+				return const_SMALL_INTEGER_STRINGS[(s<<const_SMALL_INTEGER_MAXX_POW2|uint(c))&const_SMALL_INTEGER_BCE]
+			}
+			// Short path, layout: c < 10^8 with f = -qExp (0..6) digits after the point.
+			f := uint(-qExp)
+			w := render8Lane(c)
+			c1 := c | 1
+			t := uint(64-bits.LeadingZeros64(c1)) * 1233 >> 12
+			n := t
+			if c1 >= uint64(pow10_128_dw0(int(t))) {
+				n++ // digits, 1 for zero
+			}
+			// Digits shown: the significant ones, and zeros up to the units place when
+			// the point is to the left of them (0.05, 0.00).
+			shown := max(n, f+1)
+			dot := (f + 7) >> 3 // points in the output: 1 if f is not zero
+			total := shown + dot
+			pt := uint64(ascii_dot) * uint64(dot)
+			// Tail: the fraction digits stay in the top bytes, the point goes below them,
+			// the digits before it move down.
+			m := ^uint64(0) >> ((8 * f) & 63) // the bytes of the digits before the point
+			tail := (w &^ m) | ((w & m) >> ((8 * dot) & 63)) | (pt << ((8 * (7 - f)) & 63))
+			// Head: the shown digits from the bottom byte, the point after the first
+			// shown - f of them, the rest moved up.
+			hw := w >> ((8 * (8 - shown)) & 63)
+			before := shown - f
+			lm := ^uint64(0) >> ((64 - 8*before) & 63)
+			head := (hw & lm) | ((hw &^ lm) << 8) | (pt << ((8 * before) & 63))
+
+			// Short path, stores, into a string of exactly the result's length.
+			buf := make([]byte, s+total)
+			out := unsafe.Pointer(unsafe.SliceData(buf))
+			*(*byte)(out) = ascii_minus // overwritten by the first digit unless the sign is set
+			half := total / 2
+			*(*byte)(unsafe.Add(out, s)) = byte(head)
+			*(*byte)(unsafe.Add(out, (s+half)&7)) = byte(head >> ((8 * half) & 63))
+			*(*byte)(unsafe.Add(out, (s+total-1)&15)) = byte(tail >> 56)
+			var scratch [16]byte
+			q := out
+			if total < 4 {
+				q = unsafe.Pointer(&scratch)
+			}
+			u := (total - 4) & 7
+			storeFour(q, s&7, uint32(head))
+			storeFour(q, (s+u/2)&7, uint32(head>>((8*(u/2))&63)))
+			storeFour(q, (s+u)&7, uint32(tail>>32))
+			runtime.KeepAlive(&scratch) // keeps the stores through q: see the section comment
+			return unsafe.String((*byte)(out), s+total)
+		}
+	}
+	return formatPastShortPath(x, formatStyle)
+}
+
+// d128_format's paths past the short one, out of line so that the short path does not
+// carry the frame these need.
+//
+//go:noinline
+func formatPastShortPath(x d128, formatStyle int) string {
 	if (formatStyle == const_FORMAT_AUTO || formatStyle == const_FORMAT_ENGINEERING) && d128_isFIN(x) {
 		c := d128_u128(x)
 		if c.dw1 == 0 {
@@ -516,13 +613,68 @@ func toIntelLibbidNonFinite(x d128) string {
 // `d128_format`. `out` needs 64 bytes of room (`len(out) >= 64`); bytes past the returned
 // length, inside those 64, may be overwritten with scratch. No terminator is written.
 //
-// The routing is `d128_format`'s: plain output of a 64-bit coefficient is written straight
-// into `out` by the lane writers below, small integers included; everything else copies
-// the bytes of `d128_format`'s string. The routing and the writers are deliberate twins of
-// `d128_format`'s rather than shared with it: sharing them measurably slowed the string
-// entry. A change to the text layout must be made in both.
+// The routing is `d128_format`'s: the short path, then in intoFormatPastShortPath plain
+// output of a 64-bit coefficient written straight into `out` by the lane writers below,
+// small integers included; everything else copies the bytes of `d128_format`'s string.
+// The routing and the writers are deliberate twins of `d128_format`'s rather than shared
+// with it: sharing them measurably slowed the string entry. A change to the text layout
+// must be made in both.
 func d128_formatInto(x d128, formatStyle int, out []byte) int {
 	_ = out[const_FORMAT_INTO_ROOM-1]
+	if (formatStyle == const_FORMAT_AUTO || formatStyle == const_FORMAT_ENGINEERING) && d128_isFIN(x) {
+		cw := d128_u128(x)
+		qExp := d128_qExp(x)
+		if cw.dw1 == 0 && uint64(cw.dw0) < const_SHORT_COEFF &&
+			uint(qExp-const_MIN_PLAIN_EXPONENT) <= uint(-const_MIN_PLAIN_EXPONENT) {
+			// d128_format's short path, written out again: the layout, then the stores
+			// straight into out, at most 10 bytes, inside its 64 bytes of room.
+			s := uint(boolToInt64(d128_signFlag(x)))
+			c := uint64(cw.dw0)
+			f := uint(-qExp)
+			w := render8Lane(c)
+			c1 := c | 1
+			t := uint(64-bits.LeadingZeros64(c1)) * 1233 >> 12
+			n := t
+			if c1 >= uint64(pow10_128_dw0(int(t))) {
+				n++
+			}
+			shown := max(n, f+1)
+			dot := (f + 7) >> 3
+			total := shown + dot
+			pt := uint64(ascii_dot) * uint64(dot)
+			m := ^uint64(0) >> ((8 * f) & 63)
+			tail := (w &^ m) | ((w & m) >> ((8 * dot) & 63)) | (pt << ((8 * (7 - f)) & 63))
+			hw := w >> ((8 * (8 - shown)) & 63)
+			before := shown - f
+			lm := ^uint64(0) >> ((64 - 8*before) & 63)
+			head := (hw & lm) | ((hw &^ lm) << 8) | (pt << ((8 * before) & 63))
+
+			p := unsafe.Pointer(unsafe.SliceData(out))
+			*(*byte)(p) = ascii_minus
+			half := total / 2
+			*(*byte)(unsafe.Add(p, s)) = byte(head)
+			*(*byte)(unsafe.Add(p, (s+half)&7)) = byte(head >> ((8 * half) & 63))
+			*(*byte)(unsafe.Add(p, (s+total-1)&15)) = byte(tail >> 56)
+			var scratch [16]byte
+			q := p
+			if total < 4 {
+				q = unsafe.Pointer(&scratch)
+			}
+			u := (total - 4) & 7
+			storeFour(q, s&7, uint32(head))
+			storeFour(q, (s+u/2)&7, uint32(head>>((8*(u/2))&63)))
+			storeFour(q, (s+u)&7, uint32(tail>>32))
+			runtime.KeepAlive(&scratch) // keeps the stores through q: see the section comment
+			return int(s + total)
+		}
+	}
+	return intoFormatPastShortPath(x, formatStyle, out)
+}
+
+// d128_formatInto's paths past the short one, out of line like formatPastShortPath.
+//
+//go:noinline
+func intoFormatPastShortPath(x d128, formatStyle int, out []byte) int {
 	if (formatStyle == const_FORMAT_AUTO || formatStyle == const_FORMAT_ENGINEERING) && d128_isFIN(x) {
 		c := d128_u128(x)
 		if c.dw1 == 0 {
