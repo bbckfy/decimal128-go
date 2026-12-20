@@ -68,21 +68,16 @@ func d128_format(x d128, formatStyle int) string {
 // allocated 7 bytes longer than the string, so the last store stays inside it.
 
 const (
-	const_LANE_DIGIT_ZEROS      uint64 = 0x3030303030303030
 	const_LANE_ZERO_POINT_ZEROS uint64 = 0x3030303030302E30 // "0.000000"
 	const_LANE_SPILL                   = 7
 )
 
-// v < 1e8 -> its 8 decimal digits as one lane. Splits by 1e4 (multiply-high), then
-// divides every packed group by 100 and by 10 at once (multiply-shift-mask).
+// v < 1e8 -> its 8 decimal digits as one lane: v / 1e4 by multiply-high, then one
+// quadTab entry for each half.
 func render8Lane(v uint64) uint64 {
 	hi, _ := bits.Mul64(v, uint64(const_M_U64_DIV_1E4))
 	hi >>= const_S_U64_DIV_1E4_HI
-	x := hi | ((v - hi*10000) << 32)
-	y := ((x * 10486) >> 20) & 0x0000007F0000007F
-	x = y | ((x - y*100) << 16)
-	z := ((x * 103) >> 10) & 0x000F000F000F000F
-	return (z | ((x - z*10) << 8)) | const_LANE_DIGIT_ZEROS
+	return uint64(quadTabAt(hi)) | uint64(quadTabAt(v-hi*10000))<<32
 }
 
 // Builds only the lanes `u` needs: one below 1e8, two below 1e16, else three.
