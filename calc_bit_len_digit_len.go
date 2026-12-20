@@ -48,13 +48,13 @@ func digitLen_int_128(xDw0, xDw1 int64) int {
 	return digitLen_int_128_withBitLen(xDw0, xDw1, bitLen_int_128(xDw0, xDw1))
 }
 
+// digitLen_int_128_withBitLen adds the borrow of x - 10^lo without a branch: the
+// digit count varies with the data, so a branch on the compare is mispredicted.
 func digitLen_int_128_withBitLen(xDw0, xDw1 int64, bitLen int) int {
 	loDigitCount := (bitLen * 1233) >> 12
-	hiDigitCount := loDigitCount + 1
-	if cmp_int_128x128(xDw0, xDw1, const_POW10[(loDigitCount<<1)&const_POW10_BCE], const_POW10[((loDigitCount<<1)|1)&const_POW10_BCE]) < 0 {
-		return loDigitCount
-	}
-	return hiDigitCount
+	_, borrow := bits.Sub64(uint64(xDw0), uint64(const_POW10[(loDigitCount<<1)&const_POW10_BCE]), 0)
+	_, borrow = bits.Sub64(uint64(xDw1), uint64(const_POW10[((loDigitCount<<1)|1)&const_POW10_BCE]), borrow)
+	return loDigitCount + 1 - int(borrow)
 }
 
 func bitLen_int_256(xDw0, xDw1, xDw2, xDw3 int64) int {
