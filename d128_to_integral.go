@@ -8,7 +8,10 @@
 
 package decimal128
 
-import "math"
+import (
+	"math"
+	"math/bits"
+)
 
 const minInt64 int64 = -1 << 63
 
@@ -113,6 +116,114 @@ func d128_roundToIntegralSignalInexact(x d128, ctx *context) d128 {
 	return roundToIntegral128_ctxnull(x, ctx.round, ctx, false)
 }
 
+// floor(2^128 / 10^k) for k in [20, 34]: one word.
+var const_RTI_RECIP10_WIDE = [16]uint64{
+	0x2f394219248446ba,
+	0x04b8ed0283a6d3df,
+	0x0078e480405d7b96,
+	0x000c16d9a0095928,
+	0x0001357c299a88ea,
+	0x00001ef2d0f5da7d,
+	0x00000318481895d9,
+	0x0000004f3a68dbc8,
+	0x00000007ec3daf94,
+	0x00000000cad2f7f5,
+	0x0000000014484bfe,
+	0x0000000002073acc,
+	0x000000000033ec47,
+	0x000000000005313a,
+	0x00000000000084ec,
+}
+
+// roundToIntegralDirect is the direct path: a finite x with k = -qExp fraction digits
+// is divided by 10^k once, and the quotient rounded by comparing the remainder with
+// half of 10^k. No digit count and no general finalize: the result is at exponent 0
+// and below 10^33 + 1, so it never overflows or needs a second rounding. A one-word
+// coefficient with k <= 19 divides by the reciprocal multiply of the inline quantize
+// (recip5_64); a two-word one with k <= 34 by divRemPow10_recip128, or for k >= 20 by
+// a one-word reciprocal. Past those, the coefficient (below 2^64 or 10^34) is under
+// half of 10^k, so the quotient is 0 and only the directed roundings can make it 1.
+// An integral finite x is returned unchanged. Returns false for Round05Up and the
+// specials, which roundToIntegralGeneral takes.
+func roundToIntegralDirect(x d128, rounding round, ctxnull *context, suppressInexact bool) (d128, bool) {
+	if !d128_isFIN(x) {
+		return x, false
+	}
+	qExp := d128_qExp(x)
+	if qExp >= 0 {
+		return x, true
+	}
+	k := -qExp
+	sign := d128_signFlag(x)
+	c0, c1 := uint64(x.ubdLo64), uint64(d128_hi49(x))
+	var q0, q1 uint64
+	above, half := false, false // the remainder against half of 10^k
+	nz := (c0 | c1) != 0        // the remainder is nonzero
+	if c1 == 0 && k <= 19 {
+		d := uint64(pow10_128_dw0(k))
+		hi, _ := bits.Mul64(c0>>uint(k), recip5_64_m(k))
+		q0 = hi >> recip5_64_s(k)
+		r := c0 - q0*d
+		above = r > d>>1
+		half = r == d>>1
+		nz = r != 0
+	} else if c1 != 0 && k <= 34 {
+		var r0, r1 uint64
+		d0, d1 := p10lo(k), p10hi(k)
+		if k >= 20 {
+			// m = floor(2^128 / 10^k) is one word, the quotient below 2^128 / 10^20
+			// < 2^62, and the estimate floor(c * m / 2^128) is the quotient or one
+			// less (c < 2^113, so c * (2^128 / 10^k - m) < 2^128): one correction.
+			m := const_RTI_RECIP10_WIDE[(k-20)&15]
+			h00, _ := mul64(c0, m)
+			h10, l10 := mul64(c1, m)
+			_, carry := add64(l10, h00, 0)
+			q0 = h10 + carry
+			ph, pl := mul64(q0, d0)
+			ph += q0 * d1
+			var b uint64
+			r0, b = sub64(c0, pl, 0)
+			r1, _ = sub64(c1, ph, b)
+			_, lt := sub64(r0, d0, 0)
+			_, lt = sub64(r1, d1, lt)
+			ge := lt ^ 1 // 1 when the remainder reaches 10^k
+			q0 += ge
+			r0, b = sub64(r0, d0&-ge, 0)
+			r1, _ = sub64(r1, d1&-ge, b)
+		} else {
+			q0, q1, r0, r1 = divRemPow10_recip128(c0, c1, k)
+		}
+		h0, h1 := d0>>1|d1<<63, d1>>1
+		above = r1 > h1 || (r1 == h1 && r0 > h0)
+		half = r1 == h1 && r0 == h0
+		nz = (r0 | r1) != 0
+	}
+	var up bool
+	switch rounding {
+	case const_ROUND_TIES_TO_EVEN:
+		up = above || (half && q0&1 != 0)
+	case const_ROUND_TIES_TO_AWAY:
+		up = above || half
+	case const_ROUND_TOWARD_ZERO:
+		up = false
+	case const_ROUND_TOWARD_POSITIVE:
+		up = nz && !sign
+	case const_ROUND_TOWARD_NEGATIVE:
+		up = nz && sign
+	case const_ROUND_AWAY_FROM_ZERO:
+		up = nz
+	default:
+		return x, false
+	}
+	var c uint64
+	q0, c = add64(q0, b2u(up), 0)
+	q1 += c
+	if nz && !suppressInexact && ctxnull != nil {
+		ctxnull.flags.set(const_INEXACT)
+	}
+	return d128Pack(sign, 0, int64(q0), int64(q1)), true
+}
+
 // Round `x` to an integral value in the given direction.
 //
 // - Parameters:
@@ -133,7 +244,18 @@ func d128_roundToIntegralSignalInexact(x d128, ctx *context) d128 {
 //
 // Non-finite inputs and inputs that are already integral (`qExp >= 0`)
 // are returned unchanged.
+//
+// Every form enters here: the direct path, then the general body.
 func roundToIntegral128_ctxnull(x d128, rounding round, ctxnull *context, suppressInexact bool) d128 {
+	if z, ok := roundToIntegralDirect(x, rounding, ctxnull, suppressInexact); ok {
+		return z
+	}
+	return roundToIntegralGeneral(x, rounding, ctxnull, suppressInexact)
+}
+
+// roundToIntegralGeneral takes Round05Up and the specials: a digit count, a division
+// with residue and finalize.
+func roundToIntegralGeneral(x d128, rounding round, ctxnull *context, suppressInexact bool) d128 {
 	if rounding == const_ROUND_05_UP {
 		// Cold route: toward zero, then fix the last digit (round05_up.go). The
 		// fix needs the inexact flag even when the caller suppresses it.
