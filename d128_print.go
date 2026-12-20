@@ -428,11 +428,9 @@ func putDecimalPointText(ascii unsafe.Pointer, sign bool, qExp int, coeff u128, 
 	// leadingZeroCount == 0
 	u128ToASCII(digitLen, coeff, ascii, signLen)
 	iDot := totalLen - digitsRightOfDecimal - 1
-	i := totalLen - 1
-	for i > iDot {
-		writeByte(ascii, i, readByte(ascii, i-1))
-		i -= 1
-	}
+	// The digits after the point move up one byte, by one overlapping copy.
+	b := unsafe.Slice((*byte)(ascii), totalLen)
+	copy(b[iDot+1:], b[iDot:totalLen-1])
 	writeByte(ascii, iDot, ascii_dot)
 	return totalLen
 }
