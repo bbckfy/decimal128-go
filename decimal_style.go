@@ -2,6 +2,8 @@
 
 package decimal128
 
+import "unsafe"
+
 // Style is a textual-rendering style for `Decimal128.Text`.
 //
 // The wrapper face of the core's `FORMAT_*` codes (CrossPlatformArchitecture.md
@@ -58,7 +60,14 @@ func (d Decimal128) Text(style Style) string {
 func (d Decimal128) Append(b []byte, style Style) []byte {
 	start := len(b)
 	if cap(b)-start >= const_FORMAT_INTO_ROOM {
-		n := d128_formatInto(d.core, int(style), b[start:start+const_FORMAT_INTO_ROOM])
+		// d128_formatInto's routing, here so that the short path is a leaf call.
+		out := b[start : start+const_FORMAT_INTO_ROOM]
+		var n int
+		if shortRange(d.core, int(style)) {
+			n = formatShortInto(d.core, unsafe.Pointer(unsafe.SliceData(out)))
+		} else {
+			n = intoFormatPastShortPath(d.core, int(style), out)
+		}
 		return b[:start+n]
 	}
 	var scratch [const_FORMAT_INTO_ROOM]byte

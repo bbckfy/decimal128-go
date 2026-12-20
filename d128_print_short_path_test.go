@@ -5,7 +5,7 @@ import "testing"
 // The short path (a coefficient below 10^8, qExp -6 to 0) against the general writer
 // d128ToString: every coefficient below 200,000 and the edges of each power of ten to
 // 10^9, every qExp from -8 to 1, both signs, the auto and engineering styles, through
-// d128_format and through d128_formatInto at two offsets of a larger buffer.
+// d128_format, Append, and d128_formatInto at two offsets of a larger buffer.
 func TestFormatShortPathMatchesGeneralWriter(t *testing.T) {
 	coeffs := make([]int64, 0, 200_000+64)
 	for c := int64(0); c < 200_000; c++ {
@@ -25,6 +25,10 @@ func TestFormatShortPathMatchesGeneralWriter(t *testing.T) {
 					want := d128ToString(x, style)
 					if got := d128_format(x, style); got != want {
 						t.Fatalf("d128_format(%dE%d, neg %v, style %d) = %q, want %q", c, qExp, neg, style, got, want)
+					}
+					app := make([]byte, 2, const_FORMAT_INTO_ROOM+2)
+					if got := (Decimal128{x}).Append(app, Style(style)); string(got[2:]) != want {
+						t.Fatalf("Append(%dE%d, neg %v, style %d) = %q, want %q", c, qExp, neg, style, got[2:], want)
 					}
 					for _, at := range []int{0, 3} {
 						for i := range buf {
