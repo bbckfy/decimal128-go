@@ -358,3 +358,35 @@ func BenchmarkAppendPastShort(b *testing.B) {
 	}
 	benchStr = string(buf)
 }
+
+// The rows of decimal128-c's d128_format microbenchmark, same values.
+var benchFormatRows = []struct{ name, text string }{
+	{"int7", "7"}, {"int5digit", "57628"}, {"int8digit", "12345678"},
+	{"int12digit", "123456789012"}, {"2decimals", "576.28"}, {"6decimals", "0.123456"},
+	{"qExp-7", "0.0000001"}, {"12digits.2", "1234567890.12"}, {"exponential", "1.23E+200"},
+	{"34digits", "1234567890123456789012.345678901234"},
+}
+
+func BenchmarkFormatAppend(b *testing.B) {
+	for _, row := range benchFormatRows {
+		v := MustParse(row.text)
+		b.Run(row.name, func(b *testing.B) {
+			buf := make([]byte, 0, 128)
+			for b.Loop() {
+				buf = v.Append(buf[:0], StyleAutomatic)
+			}
+			benchStr = string(buf)
+		})
+	}
+}
+
+func BenchmarkFormatString(b *testing.B) {
+	for _, row := range benchFormatRows {
+		v := MustParse(row.text)
+		b.Run(row.name, func(b *testing.B) {
+			for b.Loop() {
+				benchStr = v.String()
+			}
+		})
+	}
+}
