@@ -161,7 +161,7 @@ func d128_quantize_rnd_ctxnull(x, y d128, rounding round, ctxnull *context) d128
 		if delta < 0 {
 			k := -delta
 			d := uint64(pow10_128_dw0(k))
-			hi, _ := bits.Mul64(c>>uint(k), recip5_64_m(k))
+			hi, _ := bits.Mul64(c>>(uint(k)&63), recip5_64_m(k))
 			q := hi >> recip5_64_s(k)
 			r := c - q*d
 			half := d >> 1

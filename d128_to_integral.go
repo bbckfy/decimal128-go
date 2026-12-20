@@ -161,7 +161,7 @@ func roundToIntegralDirect(x d128, rounding round, ctxnull *context, suppressIne
 	nz := (c0 | c1) != 0        // the remainder is nonzero
 	if c1 == 0 && k <= 19 {
 		d := uint64(pow10_128_dw0(k))
-		hi, _ := bits.Mul64(c0>>uint(k), recip5_64_m(k))
+		hi, _ := bits.Mul64(c0>>(uint(k)&63), recip5_64_m(k))
 		q0 = hi >> recip5_64_s(k)
 		r := c0 - q0*d
 		above = r > d>>1

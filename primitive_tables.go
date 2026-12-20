@@ -303,4 +303,4 @@ var const_RECIP5_64_S = [32]uint8{
 
 func recip5_64_m(k int) uint64 { return uint64(const_RECIP5_64_M[k&31]) }
 
-func recip5_64_s(k int) uint { return uint(const_RECIP5_64_S[k&31]) }
+func recip5_64_s(k int) uint { return uint(const_RECIP5_64_S[k&31]) & 63 } // & 63: a shift below 64 to the compiler

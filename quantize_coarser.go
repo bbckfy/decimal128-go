@@ -29,7 +29,7 @@ func quantizeCoarser_ctxnull(x d128, qTarget, d int, rounding round, ctxnull *co
 	if c1 == 0 && d <= 19 {
 		// One word: the one-word entry's reciprocal multiply.
 		p := uint64(pow10_128_dw0(d))
-		hi, _ := bits.Mul64(c0>>uint(d), recip5_64_m(d))
+		hi, _ := bits.Mul64(c0>>(uint(d)&63), recip5_64_m(d))
 		q0 = hi >> recip5_64_s(d)
 		r0 = c0 - q0*p
 		h0 = p >> 1
