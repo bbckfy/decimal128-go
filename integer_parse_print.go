@@ -12,10 +12,6 @@ import "unsafe"
 
 // Reciprocal-multiply magic constants for division by powers of 10.
 const (
-	const_M_U32_DIV_1E1    int64 = 0xCCCCCCCD
-	const_S_U32_DIV_1E1          = 35
-	const_M_U32_DIV_1E2    int64 = 0x51EB851F
-	const_S_U32_DIV_1E2          = 37
 	const_M_U64_DIV_1E4    int64 = 0x346DC5D63886594B
 	const_S_U64_DIV_1E4_HI       = 11
 	// bit pattern 0xABCC77118461CEFD (Kotlin's Long.MIN | 0x2BCC...).
@@ -95,32 +91,12 @@ func u128ToASCII(digitPrintCount int, value u128, ascii unsafe.Pointer, off int)
 	}
 }
 
+// Writes the 8 digits of dw < 1e8 to ascii[offMaxx-8 .. offMaxx-1]: two quadTab stores.
 func render8DigitsBeforeIndex(dw int64, ascii unsafe.Pointer, offMaxx int) {
 	abcd := ushr_64_64(umulHi_64_64x64(dw, const_M_U64_DIV_1E4), const_S_U64_DIV_1E4_HI)
 	efgh := dw - (abcd * 10000)
-
-	ab := ushr_64_64(abcd*const_M_U32_DIV_1E2, const_S_U32_DIV_1E2)
-	cd := abcd - (ab * 100)
-	ef := ushr_64_64(efgh*const_M_U32_DIV_1E2, const_S_U32_DIV_1E2)
-	gh := efgh - (ef * 100)
-
-	a := ushr_64_64(ab*const_M_U32_DIV_1E1, const_S_U32_DIV_1E1)
-	b := ab - (a * 10)
-	c := ushr_64_64(cd*const_M_U32_DIV_1E1, const_S_U32_DIV_1E1)
-	d := cd - (c * 10)
-	e := ushr_64_64(ef*const_M_U32_DIV_1E1, const_S_U32_DIV_1E1)
-	f := ef - (e * 10)
-	g := ushr_64_64(gh*const_M_U32_DIV_1E1, const_S_U32_DIV_1E1)
-	h := gh - (g * 10)
-
-	writeByte(ascii, offMaxx-8, byte(a)+ascii_0)
-	writeByte(ascii, offMaxx-7, byte(b)+ascii_0)
-	writeByte(ascii, offMaxx-6, byte(c)+ascii_0)
-	writeByte(ascii, offMaxx-5, byte(d)+ascii_0)
-	writeByte(ascii, offMaxx-4, byte(e)+ascii_0)
-	writeByte(ascii, offMaxx-3, byte(f)+ascii_0)
-	writeByte(ascii, offMaxx-2, byte(g)+ascii_0)
-	writeByte(ascii, offMaxx-1, byte(h)+ascii_0)
+	storeQuad(ascii, offMaxx-8, uint64(abcd))
+	storeQuad(ascii, offMaxx-4, uint64(efgh))
 }
 
 func renderTailDigitsBeforeIndex(renderDigitCount int, value int64, ascii unsafe.Pointer, offMaxx int) {
@@ -133,16 +109,7 @@ func renderTailDigitsBeforeIndex(renderDigitCount int, value int64, ascii unsafe
 		t0 := ushr_64_64(umulHi_64_64x64(t, const_M_U64_DIV_1E4), const_S_U64_DIV_1E4_HI)
 		abcd := t - (t0 * 10000)
 		t = t0
-		ab := ushr_64_64(abcd*const_M_U32_DIV_1E2, const_S_U32_DIV_1E2)
-		cd := abcd - (ab * 100)
-		a := ushr_64_64(ab*const_M_U32_DIV_1E1, const_S_U32_DIV_1E1)
-		b := ab - (a * 10)
-		c := ushr_64_64(cd*const_M_U32_DIV_1E1, const_S_U32_DIV_1E1)
-		d := cd - (c * 10)
-		writeByte(ascii, ib-4, byte(a)+zero)
-		writeByte(ascii, ib-3, byte(b)+zero)
-		writeByte(ascii, ib-2, byte(c)+zero)
-		writeByte(ascii, ib-1, byte(d)+zero)
+		storeQuad(ascii, ib-4, uint64(abcd))
 		ib -= 4
 		remainingDigitCount -= 4
 	}

@@ -2,7 +2,10 @@
 
 package decimal128
 
-import "unsafe"
+import (
+	"encoding/binary"
+	"unsafe"
+)
 
 // quadTab[n] is the four ASCII characters of n < 10^4 with leading zeros, the thousands
 // in the low byte, 40 KB of static data. Two entries make the eight-digit lane of
@@ -1264,4 +1267,10 @@ var quadTab = [10000]uint32{
 // passes a value below 10^4 by construction (a multiply-high quotient or remainder).
 func quadTabAt(n uint64) uint32 {
 	return *(*uint32)(unsafe.Add(unsafe.Pointer(&quadTab), n*4))
+}
+
+// storeQuad writes the four digits of n < 10^4 to p[off..off+3], the first at p[off], in
+// one store on any host byte order.
+func storeQuad(p unsafe.Pointer, off int, n uint64) {
+	binary.LittleEndian.PutUint32((*[4]byte)(unsafe.Add(p, off))[:], quadTabAt(n))
 }
