@@ -13,6 +13,15 @@ func signBitOf(signFlag bool) int {
 
 // boolToInt64 is the int64 spelling of signBitOf, used when packing a sign into
 // a dword field.
+// b2u is 1 for true and 0 for false, by a conditional set rather than a branch.
+func b2u(b bool) uint64 {
+	var x uint64
+	if b {
+		x = 1
+	}
+	return x
+}
+
 func boolToInt64(b bool) int64 {
 	if b {
 		return 1

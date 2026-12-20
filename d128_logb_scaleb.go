@@ -165,26 +165,26 @@ func d128_quantize_rnd_ctxnull(x, y d128, rounding round, ctxnull *context) d128
 			q := hi >> recip5_64_s(k)
 			r := c - q*d
 			half := d >> 1
-			var up bool
+			// up is 0 or 1, computed without a branch on the digits dropped (a
+			// branch on them is mispredicted about half the time).
+			var up uint64
 			switch rounding {
 			case const_ROUND_TIES_TO_EVEN:
-				up = r > half || (r == half && q&1 != 0)
+				up = b2u(r > half) | b2u(r == half)&q
 			case const_ROUND_TIES_TO_AWAY:
-				up = r >= half && r != 0
+				up = b2u(r >= half) & b2u(r != 0)
 			case const_ROUND_TOWARD_ZERO:
-				up = false
+				up = 0
 			case const_ROUND_TOWARD_POSITIVE:
-				up = r != 0 && !sign
+				up = b2u(r != 0) &^ b2u(sign)
 			case const_ROUND_TOWARD_NEGATIVE:
-				up = r != 0 && sign
+				up = b2u(r != 0) & b2u(sign)
 			case const_ROUND_AWAY_FROM_ZERO:
-				up = r != 0
+				up = b2u(r != 0)
 			default:
 				return d128_quantize_slow_rnd_ctxnull(x, y, rounding, ctxnull)
 			}
-			if up {
-				q++ // q <= (2^64 - 1) / 10 + 1: no carry out of the word
-			}
+			q += up & 1 // q <= (2^64 - 1) / 10 + 1: no carry out of the word
 			if r != 0 && ctxnull != nil {
 				ctxnull.flags.set(const_INEXACT)
 			}
