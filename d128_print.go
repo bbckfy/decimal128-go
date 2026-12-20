@@ -33,6 +33,14 @@ func withStringBuffer(length int, f func(p unsafe.Pointer)) string {
 	return unsafe.String(unsafe.SliceData(buf), length)
 }
 
+// withExponentBuffer is withStringBuffer for the forms that end with an exponent: the
+// buffer has 3 bytes past the string for putExponentDigits's store.
+func withExponentBuffer(length int, f func(p unsafe.Pointer)) string {
+	buf := make([]byte, length+3)
+	f(unsafe.Pointer(&buf[0]))
+	return unsafe.String(unsafe.SliceData(buf), length)
+}
+
 // ---- Short path: coefficient below 10^8, qExp from -6 to 0 ----
 //
 // Every style d128_format takes it for writes these values in plain notation: the
@@ -417,6 +425,15 @@ func toDecimalPointString(sign bool, qExp int, coeff u128, digitLen int) string 
 	})
 }
 
+// Writes the n digits (1 to 4) of an exponent magnitude e < 10^4 to p[off..off+n-1]:
+// one quadTab entry, its leading zeros shifted out, in one 4-byte store. The store's last
+// 4 - n bytes land past the digits; every caller writes the exponent last, at the end of
+// the string, into a withExponentBuffer buffer, whose 3 extra bytes take them.
+func putExponentDigits(p unsafe.Pointer, off int, e int, n int) {
+	verify("", func() bool { return e >= 0 && e < 10000 && n >= 1 && n <= 4 })
+	storeFour(p, uint(off), quadTabAt(uint64(e))>>((8*(4-n))&31))
+}
+
 func toExponentialString(sign bool, eExp int, coeff u128, digitLen int) string {
 	eExpMask := eExp >> 31
 	eExpAbs := (eExp ^ eExpMask) - eExpMask
@@ -436,7 +453,7 @@ func toExponentialString(sign bool, eExp int, coeff u128, digitLen int) string {
 	expDigitLen := max(digitLen_int_32(eExpAbs), 1)
 	totalLen := signLen + decimalPointLen + printedDigitLen + 1 + 1 + expDigitLen
 
-	return withStringBuffer(totalLen, func(ascii unsafe.Pointer) {
+	return withExponentBuffer(totalLen, func(ascii unsafe.Pointer) {
 		if sign {
 			writeByte(ascii, 0, ascii_minus)
 		}
@@ -448,7 +465,7 @@ func toExponentialString(sign bool, eExp int, coeff u128, digitLen int) string {
 		iE := signLen + decimalPointLen + printedDigitLen
 		writeByte(ascii, iE, ascii_E)
 		writeByte(ascii, iE+1, expSignByte)
-		renderTailDigitsBeforeIndex(expDigitLen, int64(eExpAbs), ascii, totalLen)
+		putExponentDigits(ascii, totalLen-expDigitLen, eExpAbs, expDigitLen)
 	})
 }
 
@@ -502,7 +519,7 @@ func toEngineeringString(sign bool, eExp int, coeff u128, digitLen int) string {
 	}
 	totalLen := i + expTail
 
-	return withStringBuffer(totalLen, func(ascii unsafe.Pointer) {
+	return withExponentBuffer(totalLen, func(ascii unsafe.Pointer) {
 		if sign {
 			writeByte(ascii, 0, ascii_minus)
 		}
@@ -545,7 +562,7 @@ func toEngineeringString(sign bool, eExp int, coeff u128, digitLen int) string {
 		if adjustedExp != 0 {
 			writeByte(ascii, i, ascii_E)
 			writeByte(ascii, i+1, expSign)
-			uIntToASCII(expDigitLen, adjustedExpAbs, ascii, i+2)
+			putExponentDigits(ascii, i+2, adjustedExpAbs, expDigitLen)
 		}
 	})
 }
@@ -567,7 +584,7 @@ func toCoefficientQExpString(sign bool, qExp int, coeff u128, digitLen int) stri
 	expDigitLen := max(digitLen_int_32(qExpAbs), 1)
 	totalLen := signLen + printedDigitLen + 1 + 1 + expDigitLen
 
-	return withStringBuffer(totalLen, func(ascii unsafe.Pointer) {
+	return withExponentBuffer(totalLen, func(ascii unsafe.Pointer) {
 		if sign {
 			writeByte(ascii, 0, ascii_minus)
 		}
@@ -575,7 +592,7 @@ func toCoefficientQExpString(sign bool, qExp int, coeff u128, digitLen int) stri
 		i := signLen + printedDigitLen
 		writeByte(ascii, i, ascii_E)
 		writeByte(ascii, i+1, expSignByte)
-		u64ToASCII(expDigitLen, int64(qExpAbs), ascii, i+2)
+		putExponentDigits(ascii, i+2, qExpAbs, expDigitLen)
 	})
 }
 
