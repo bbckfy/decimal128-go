@@ -79,13 +79,9 @@ func d128_divide_tte(x, y d128) d128 {
 		// One-word dividend: whichever coefficient is shorter is scaled by the
 		// difference in digits, the other by 10^0.
 		e := db - digitLen_word(a)
-		ea, eb := e, -e
-		if ea < 0 {
-			ea = 0
-		}
-		if eb < 0 {
-			eb = 0
-		}
+		// max(e, 0) and max(-e, 0) by masks: the sign of e varies with the data,
+		// and Go compiles the clamps to branches.
+		ea, eb := e&^(e>>63), -e&^(-e>>63)
 		ah, al := bits.Mul64(a, uint64(pow10_128_dw0(ea)))
 		bh, bl := bits.Mul64(b, uint64(pow10_128_dw0(eb)))
 		_, lt := bits.Sub64(al, bl, 0)
