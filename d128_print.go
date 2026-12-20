@@ -371,15 +371,22 @@ func toIntegerString(sign bool, coeff u128) string {
 		return const_SMALL_INTEGER_STRINGS[i]
 	}
 	digitLen := digitLen_int_128(coeff.dw0, coeff.dw1)
-	signLen := int(signBit)
-	totalLen := signLen + digitLen
+	totalLen := int(signBit) + digitLen
 
 	return withStringBuffer(totalLen, func(ascii unsafe.Pointer) {
-		if sign {
-			writeByte(ascii, 0, ascii_minus)
-		}
-		u128ToASCII(digitLen, coeff, ascii, signLen)
+		putIntegerText(ascii, sign, coeff, digitLen)
 	})
+}
+
+// putIntegerText writes the integer text of the digitLen-digit coeff (16 or more) to
+// ascii and returns its length.
+func putIntegerText(ascii unsafe.Pointer, sign bool, coeff u128, digitLen int) int {
+	signLen := int(boolToInt64(sign))
+	if sign {
+		writeByte(ascii, 0, ascii_minus)
+	}
+	u128ToASCII(digitLen, coeff, ascii, signLen)
+	return signLen + digitLen
 }
 
 func toDecimalPointString(sign bool, qExp int, coeff u128, digitLen int) string {
@@ -392,31 +399,42 @@ func toDecimalPointString(sign bool, qExp int, coeff u128, digitLen int) string 
 	totalLen := signLen + leadingZeroCount + 1 + digitLen
 
 	return withStringBuffer(totalLen, func(ascii unsafe.Pointer) {
-		if sign {
-			writeByte(ascii, 0, ascii_minus)
-		}
-		if leadingZeroCount > 0 {
-			writeByte(ascii, signLen, ascii_0)
-			writeByte(ascii, signLen+1, ascii_dot)
-			idx := signLen + 2
-			for idx < signLen+leadingZeroCount+1 {
-				writeByte(ascii, idx, ascii_0)
-				idx += 1
-			}
-			u128ToASCII(digitLen, coeff, ascii, signLen+leadingZeroCount+1)
-			return
-		}
-
-		// leadingZeroCount == 0
-		u128ToASCII(digitLen, coeff, ascii, signLen)
-		iDot := totalLen - digitsRightOfDecimal - 1
-		i := totalLen - 1
-		for i > iDot {
-			writeByte(ascii, i, readByte(ascii, i-1))
-			i -= 1
-		}
-		writeByte(ascii, iDot, ascii_dot)
+		putDecimalPointText(ascii, sign, qExp, coeff, digitLen)
 	})
+}
+
+// putDecimalPointText writes the decimal-point text of the digitLen-digit coeff at
+// qExp < 0 to ascii and returns its length.
+func putDecimalPointText(ascii unsafe.Pointer, sign bool, qExp int, coeff u128, digitLen int) int {
+	digitsRightOfDecimal := -qExp
+	leadingZeroCount := max(1+digitsRightOfDecimal-digitLen, 0)
+	signLen := int(boolToInt64(sign))
+	totalLen := signLen + leadingZeroCount + 1 + digitLen
+	if sign {
+		writeByte(ascii, 0, ascii_minus)
+	}
+	if leadingZeroCount > 0 {
+		writeByte(ascii, signLen, ascii_0)
+		writeByte(ascii, signLen+1, ascii_dot)
+		idx := signLen + 2
+		for idx < signLen+leadingZeroCount+1 {
+			writeByte(ascii, idx, ascii_0)
+			idx += 1
+		}
+		u128ToASCII(digitLen, coeff, ascii, signLen+leadingZeroCount+1)
+		return totalLen
+	}
+
+	// leadingZeroCount == 0
+	u128ToASCII(digitLen, coeff, ascii, signLen)
+	iDot := totalLen - digitsRightOfDecimal - 1
+	i := totalLen - 1
+	for i > iDot {
+		writeByte(ascii, i, readByte(ascii, i-1))
+		i -= 1
+	}
+	writeByte(ascii, iDot, ascii_dot)
+	return totalLen
 }
 
 // Writes the n digits (1 to 4) of an exponent magnitude e < 10^4 to p[off..off+n-1]:
@@ -703,6 +721,18 @@ func intoFormatPastShortPath(x d128, formatStyle int, out []byte) int {
 			}
 			if qExp < 0 && eExp >= const_MIN_PLAIN_EXPONENT {
 				return intoDecimalPointString64(out, d128_signFlag(x), uint64(c.dw0), n, -qExp)
+			}
+		} else {
+			// A two-word coefficient (16 digits or more) in plain notation, written
+			// in place.
+			qExp := d128_qExp(x)
+			n := digitLen_int_128(c.dw0, c.dw1)
+			ascii := unsafe.Pointer(unsafe.SliceData(out))
+			if qExp == 0 {
+				return putIntegerText(ascii, d128_signFlag(x), c, n)
+			}
+			if qExp < 0 && qExp+n-1 >= const_MIN_PLAIN_EXPONENT {
+				return putDecimalPointText(ascii, d128_signFlag(x), qExp, c, n)
 			}
 		}
 	}
