@@ -13,7 +13,6 @@ package decimal128
 import (
 	"encoding/binary"
 	"math/bits"
-	"runtime"
 	"unsafe"
 )
 
@@ -51,10 +50,8 @@ func withStringBuffer(length int, f func(p unsafe.Pointer)) string {
 // The path is written out in d128_format and in d128_formatInto, as Go inlines neither
 // a function this size nor its layout and store halves; the string entry allocates the
 // exact length between the two halves. A change to one copy must be made in the other.
-// Go 1.26's dead auto elimination drops stores through a conditional select of a local's
-// address (golang/go#81863, fixed in later Go), here the three 4-byte stores through q;
-// runtime.KeepAlive(&scratch) after them keeps them. It emits no instruction; scratch is
-// then zeroed, as Go zeroes every local it keeps.
+// The stores through q need Go 1.27.5 or later: earlier dead auto elimination drops
+// stores through a conditional select of a local's address (golang/go#81863).
 
 const const_SHORT_COEFF uint64 = 100_000_000 // 10^8
 
@@ -120,7 +117,6 @@ func d128_format(x d128, formatStyle int) string {
 			storeFour(q, s&7, uint32(head))
 			storeFour(q, (s+u/2)&7, uint32(head>>((8*(u/2))&63)))
 			storeFour(q, (s+u)&7, uint32(tail>>32))
-			runtime.KeepAlive(&scratch) // keeps the stores through q: see the section comment
 			return unsafe.String((*byte)(out), s+total)
 		}
 	}
@@ -664,7 +660,6 @@ func d128_formatInto(x d128, formatStyle int, out []byte) int {
 			storeFour(q, s&7, uint32(head))
 			storeFour(q, (s+u/2)&7, uint32(head>>((8*(u/2))&63)))
 			storeFour(q, (s+u)&7, uint32(tail>>32))
-			runtime.KeepAlive(&scratch) // keeps the stores through q: see the section comment
 			return int(s + total)
 		}
 	}
