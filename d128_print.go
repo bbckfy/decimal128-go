@@ -120,6 +120,26 @@ func d128_format(x d128, formatStyle int) string {
 		*(*byte)(unsafe.Add(out, s+total-1)) = byte(w >> 56)
 		return unsafe.String((*byte)(out), s+total)
 	}
+	if twoLaneRange(x, formatStyle) {
+		// Two-lane integer path, into a 24-byte buffer; the string is its first
+		// s + nh + 8 bytes. One size for every result: an exact-length buffer (9 to 17
+		// bytes, three size classes) was slower on mixed lengths.
+		s := uint(boolToInt64(d128_signFlag(x)))
+		c := uint64(x.ubdLo64)
+		hi := uint64(umulHi_64_64x64(int64(c), const_M_U64_DIV_1E8)) >> const_S_U64_DIV_1E8_HI
+		lo := c - hi*uint64(const_DIVISOR_1E8)
+		t := uint(64-bits.LeadingZeros64(hi)) * 1233 >> 12
+		nh := t // hi's digits, 1 to 8
+		if hi >= uint64(pow10_128_dw0(int(t))) {
+			nh++
+		}
+		buf := make([]byte, 24)
+		out := unsafe.Pointer(unsafe.SliceData(buf))
+		*(*byte)(out) = ascii_minus // overwritten by the first digit unless the sign is set
+		storeLane(out, int(s), render8Lane(hi)>>((8*(8-nh))&63))
+		storeLane(out, int(s+nh), render8Lane(lo))
+		return unsafe.String((*byte)(out), s+nh+8)
+	}
 	if (formatStyle == const_FORMAT_AUTO || formatStyle == const_FORMAT_ENGINEERING) && d128_isFIN(x) {
 		c := d128_u128(x)
 		if c.dw1 == 0 {
@@ -138,6 +158,50 @@ func d128_format(x d128, formatStyle int) string {
 		}
 	}
 	return d128ToString(x, formatStyle)
+}
+
+// ---- Two-lane integer path: coefficient from 10^8 to below 10^16, qExp 0 ----
+//
+// Every style d128_format takes it for writes these integers in plain notation. The
+// coefficient splits into hi = c / 10^8 (1 to 8 digits, by multiply-high) and lo, its
+// last eight digits; render8Lane gives each as one lane of eight ASCII digits. The hi
+// lane, shifted down past its leading zeros, is stored at out + s; the lo lane, always
+// eight digits, is stored right after hi's digits, over the zero bytes the first store
+// left past them. Two 8-byte stores; no branch depends on the value. No byte is written
+// past the result, the last at most out[16], inside the string entry's 24-byte buffer
+// and d128_formatInto's 64 bytes. Both entries
+// take it right after the short-path test fails; the caller-buffer entry's writer is
+// the leaf formatTwoLaneInto, and the string entry's is written out in d128_format, as
+// Go does not inline a helper for the split. A change to one copy must be made in the
+// other.
+
+const const_TWO_LANE_COEFF uint64 = 10_000_000_000_000_000 // 10^16
+
+// twoLaneRange reports whether x takes the two-lane integer path in formatStyle, for a
+// caller that has already found shortRange false: the auto or engineering style, a
+// finite x with qExp 0 and a one-word coefficient below 10^16 (at least 10^8, as the
+// short path takes the rest). Its high word, less the sign, is zero.
+func twoLaneRange(x d128, formatStyle int) bool {
+	return formatStyle|const_FORMAT_ENGINEERING == const_FORMAT_ENGINEERING &&
+		x.ubdHi64&^(1<<49) == 0 && uint64(x.ubdLo64) < const_TWO_LANE_COEFF
+}
+
+// formatTwoLaneInto is d128_formatInto's two-lane integer path, a leaf: it writes to p,
+// which has 64 bytes of room.
+func formatTwoLaneInto(x d128, p unsafe.Pointer) int {
+	s := uint(boolToInt64(d128_signFlag(x)))
+	c := uint64(x.ubdLo64)
+	hi := uint64(umulHi_64_64x64(int64(c), const_M_U64_DIV_1E8)) >> const_S_U64_DIV_1E8_HI
+	lo := c - hi*uint64(const_DIVISOR_1E8)
+	t := uint(64-bits.LeadingZeros64(hi)) * 1233 >> 12
+	nh := t // hi's digits, 1 to 8
+	if hi >= uint64(pow10_128_dw0(int(t))) {
+		nh++
+	}
+	*(*byte)(p) = ascii_minus // overwritten by the first digit unless the sign is set
+	storeLane(p, int(s), render8Lane(hi)>>((8*(8-nh))&63))
+	storeLane(p, int(s+nh), render8Lane(lo))
+	return int(s + nh + 8)
 }
 
 // ---- 64-bit coefficient fast path ----
@@ -636,7 +700,8 @@ func shortRange(x d128, formatStyle int) bool {
 // length, inside those 64, may be overwritten with scratch. No terminator is written.
 //
 // The routing is `d128_format`'s (Decimal128.Append repeats it): the short path in
-// formatShortInto, then in intoFormatPastShortPath plain output of a 64-bit coefficient written straight into `out` by the lane writers below,
+// formatShortInto, the two-lane integer path in formatTwoLaneInto, then in
+// intoFormatPastShortPath plain output of a 64-bit coefficient written straight into `out` by the lane writers below,
 // small integers included; everything else copies the bytes of `d128_format`'s string.
 // The routing and the writers are deliberate twins of `d128_format`'s rather than shared
 // with it: sharing them measurably slowed the string entry. A change to the text layout
@@ -645,6 +710,9 @@ func d128_formatInto(x d128, formatStyle int, out []byte) int {
 	_ = out[const_FORMAT_INTO_ROOM-1]
 	if shortRange(x, formatStyle) {
 		return formatShortInto(x, unsafe.Pointer(unsafe.SliceData(out)))
+	}
+	if twoLaneRange(x, formatStyle) {
+		return formatTwoLaneInto(x, unsafe.Pointer(unsafe.SliceData(out)))
 	}
 	return intoFormatPastShortPath(x, formatStyle, out)
 }
