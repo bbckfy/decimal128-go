@@ -45,19 +45,22 @@ func withExponentBuffer(length int, f func(p unsafe.Pointer)) string {
 //
 // Every style d128_format takes it for writes these values in plain notation: the
 // digits, with a point inside them or after "0." and zeros. The layout is go-decimal's
-// putShort128, and no branch depends on the value. render8Lane gives all eight digits,
-// zeros on the left, the last in the top byte. The head of the output, its first bytes
-// left-aligned, is the lane shifted down past the digits not shown, with the digits after
-// the point moved up a byte. The head word holds eight bytes: up to eight ASCII digits,
-// or the point and up to seven. One 8-byte store writes it at out + s; the sign, at
-// out[0], only moves where it lands. The point goes inside the digits, so with eight
-// digits shown it pushes the last digit off the top of the word, and one byte store
-// writes the last digit again (the lane's top byte). The head's bytes past the result are
-// scratch inside the room the entry already has: the 64 bytes of d128_formatInto's out,
-// or the string entry's own 16-byte buffer. This replaced exact-length stores (three
-// bytes and three 4-byte words of head and tail, with a zeroed 16-byte scratch array for
-// results shorter than four): 5.0 -> 3.6 ns into a buffer, 10.1 -> 9.2 ns for a string
-// (M3 Pro). The masks on the shift counts change no value.
+// putShort128, and no branch depends on the value. render8Lane gives all eight digits as
+// ASCII digits, zeros on the left, the last in the top byte. Two overlapping 8-byte stores
+// write the result. The first, at out + s, is the shown digits, contiguous: the lane
+// shifted down past the digits not shown. The second, at the point's place, is the point
+// followed by the f digits after it (the lane's top f bytes), and writes those digits
+// again one byte to the right. With f = 0 the point lands just past the result. The sign,
+// at out[0], only moves where the stores land. The bytes past the result are scratch
+// inside the room the entry already has: the 64 bytes of d128_formatInto's out (the
+// furthest is out[16]), or the string entry's own 16-byte buffer, where with f = 0 the
+// second store repeats the first instead (both select, no branch), so that the furthest
+// is out[15]. The masks on the shift counts change no value.
+//
+// This replaced building the result in one register (the digits after the point moved up
+// a byte by masks, the point ORed in, and a byte store for the last digit when the point
+// pushed it off the word), RESULTS; that had replaced exact-length stores with a scratch
+// array, 5.0 -> 3.6 ns into a buffer, 10.1 -> 9.2 ns for a string (M3 Pro).
 //
 // Go has no tail calls and sets up a function's frame at its entry, so the shape differs
 // by entry. d128_format, whose short path allocates and so has a frame anyway, keeps the
@@ -101,23 +104,29 @@ func d128_format(x d128, formatStyle int) string {
 		shown := max(n, f+1)
 		dot := (f + 7) >> 3 // points in the output: 1 if f is not zero
 		total := shown + dot
-		pt := uint64(ascii_dot) * uint64(dot)
-		// Head: the shown digits from the bottom byte, the point after the first
-		// shown - f of them, the rest moved up.
-		hw := w >> ((8 * (8 - shown)) & 63)
+		// Digits: the shown ones, contiguous, from the bottom byte. Point: the point,
+		// then the f digits after it (the lane's top f bytes), stored over the digits
+		// from the point's place on. With f = 0 the point lands just past the result.
+		// The point word is a rotate, not a shift and an OR: Go splits the store of a
+		// word whose bottom byte it knows into four stores.
+		digits := w >> ((8 * (8 - shown)) & 63)
+		point := bits.RotateLeft64(w>>((8*(8-f))&63)|uint64(ascii_dot)<<56, 8)
 		before := shown - f
-		lm := ^uint64(0) >> ((64 - 8*before) & 63)
-		head := (hw & lm) | ((hw &^ lm) << 8) | (pt << ((8 * before) & 63))
 
-		// Short path, stores, into a 16-byte buffer, room for the 8-byte head store; the
-		// string is its first s + total bytes. One size for every result: an
-		// exact-length or 8-byte-minimum buffer packs unevenly into the tiny allocator's
-		// blocks and was slower on mixed lengths.
+		// Short path, stores, into a 16-byte buffer; the string is its first s + total
+		// bytes. With f = 0 the second store repeats the digits at out + s, so that no
+		// store reaches out[16]: a 24-byte buffer measured up to 0.2 ns slower on the
+		// short rows, and an exact-length one (9 to 17 bytes) up to 3.3 ns slower on
+		// mixed lengths.
+		pointAt := s + before
+		if f == 0 {
+			point, pointAt = digits, s
+		}
 		buf := make([]byte, 16)
 		out := unsafe.Pointer(unsafe.SliceData(buf))
 		*(*byte)(out) = ascii_minus // overwritten by the first digit unless the sign is set
-		storeLane(out, int(s), head)
-		*(*byte)(unsafe.Add(out, s+total-1)) = byte(w >> 56)
+		storeLane(out, int(s), digits)
+		storeLane(out, int(pointAt), point)
 		return unsafe.String((*byte)(out), s+total)
 	}
 	if twoLaneRange(x, formatStyle) {
@@ -734,15 +743,14 @@ func formatShortInto(x d128, p unsafe.Pointer) int {
 	shown := max(n, f+1)
 	dot := (f + 7) >> 3
 	total := shown + dot
-	pt := uint64(ascii_dot) * uint64(dot)
-	hw := w >> ((8 * (8 - shown)) & 63)
+	digits := w >> ((8 * (8 - shown)) & 63)
+	// The point word is a rotate, as in d128_format.
+	point := bits.RotateLeft64(w>>((8*(8-f))&63)|uint64(ascii_dot)<<56, 8)
 	before := shown - f
-	lm := ^uint64(0) >> ((64 - 8*before) & 63)
-	head := (hw & lm) | ((hw &^ lm) << 8) | (pt << ((8 * before) & 63))
 
 	*(*byte)(p) = ascii_minus
-	storeLane(p, int(s), head)
-	*(*byte)(unsafe.Add(p, s+total-1)) = byte(w >> 56)
+	storeLane(p, int(s), digits)
+	storeLane(p, int(s+before), point)
 	return int(s + total)
 }
 
