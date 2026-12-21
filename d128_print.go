@@ -46,14 +46,18 @@ func withExponentBuffer(length int, f func(p unsafe.Pointer)) string {
 // Every style d128_format takes it for writes these values in plain notation: the
 // digits, with a point inside them or after "0." and zeros. The layout is go-decimal's
 // putShort128, and no branch depends on the value. render8Lane gives all eight digits,
-// zeros on the left, the last in the top byte. The tail of the output, its last eight
-// bytes right-aligned, is that lane with the digits before the point moved down a byte
-// to open its place; the head, its first bytes left-aligned, is the lane shifted down
-// past the digits not shown, with the digits after the point moved up a byte. The stores
-// write exactly the bytes of the result: three single bytes at the start, the middle and
-// the end cover every length up to three, and three 4-byte words at the same places
-// every length from four to ten. A result shorter than four sends the words to a scratch
-// buffer instead. The masks on the offsets change no value.
+// zeros on the left, the last in the top byte. The head of the output, its first bytes
+// left-aligned, is the lane shifted down past the digits not shown, with the digits after
+// the point moved up a byte. The head word holds eight bytes: up to eight ASCII digits,
+// or the point and up to seven. One 8-byte store writes it at out + s; the sign, at
+// out[0], only moves where it lands. The point goes inside the digits, so with eight
+// digits shown it pushes the last digit off the top of the word, and one byte store
+// writes the last digit again (the lane's top byte). The head's bytes past the result are
+// scratch inside the room the entry already has: the 64 bytes of d128_formatInto's out,
+// or the string entry's own 16-byte buffer. This replaced exact-length stores (three
+// bytes and three 4-byte words of head and tail, with a zeroed 16-byte scratch array for
+// results shorter than four): 5.0 -> 3.6 ns into a buffer, 10.1 -> 9.2 ns for a string
+// (M3 Pro). The masks on the shift counts change no value.
 //
 // Go has no tail calls and sets up a function's frame at its entry, so the shape differs
 // by entry. d128_format, whose short path allocates and so has a frame anyway, keeps the
@@ -62,10 +66,8 @@ func withExponentBuffer(length int, f func(p unsafe.Pointer)) string {
 // formatShortInto, with no frame or stack check; Decimal128.Append routes to it or to
 // intoFormatPastShortPath itself, so each path is one call from Append. The writer is
 // written out in both, as Go inlines neither a function this size nor its halves; the
-// string entry allocates the exact length between the layout and the stores. A change
-// to one copy must be made in the other.
-// The stores through q need Go 1.27.5 or later: earlier dead auto elimination drops
-// stores through a conditional select of a local's address (golang/go#81863).
+// string entry allocates its buffer between the layout and the stores. A change to one
+// copy must be made in the other.
 
 const const_SHORT_COEFF uint64 = 100_000_000 // 10^8
 
@@ -100,10 +102,6 @@ func d128_format(x d128, formatStyle int) string {
 		dot := (f + 7) >> 3 // points in the output: 1 if f is not zero
 		total := shown + dot
 		pt := uint64(ascii_dot) * uint64(dot)
-		// Tail: the fraction digits stay in the top bytes, the point goes below them,
-		// the digits before it move down.
-		m := ^uint64(0) >> ((8 * f) & 63) // the bytes of the digits before the point
-		tail := (w &^ m) | ((w & m) >> ((8 * dot) & 63)) | (pt << ((8 * (7 - f)) & 63))
 		// Head: the shown digits from the bottom byte, the point after the first
 		// shown - f of them, the rest moved up.
 		hw := w >> ((8 * (8 - shown)) & 63)
@@ -111,23 +109,15 @@ func d128_format(x d128, formatStyle int) string {
 		lm := ^uint64(0) >> ((64 - 8*before) & 63)
 		head := (hw & lm) | ((hw &^ lm) << 8) | (pt << ((8 * before) & 63))
 
-		// Short path, stores, into a string of exactly the result's length.
-		buf := make([]byte, s+total)
+		// Short path, stores, into a 16-byte buffer, room for the 8-byte head store; the
+		// string is its first s + total bytes. One size for every result: an
+		// exact-length or 8-byte-minimum buffer packs unevenly into the tiny allocator's
+		// blocks and was slower on mixed lengths.
+		buf := make([]byte, 16)
 		out := unsafe.Pointer(unsafe.SliceData(buf))
 		*(*byte)(out) = ascii_minus // overwritten by the first digit unless the sign is set
-		half := total / 2
-		*(*byte)(unsafe.Add(out, s)) = byte(head)
-		*(*byte)(unsafe.Add(out, (s+half)&7)) = byte(head >> ((8 * half) & 63))
-		*(*byte)(unsafe.Add(out, (s+total-1)&15)) = byte(tail >> 56)
-		var scratch [16]byte
-		q := out
-		if total < 4 {
-			q = unsafe.Pointer(&scratch)
-		}
-		u := (total - 4) & 7
-		storeFour(q, s&7, uint32(head))
-		storeFour(q, (s+u/2)&7, uint32(head>>((8*(u/2))&63)))
-		storeFour(q, (s+u)&7, uint32(tail>>32))
+		storeLane(out, int(s), head)
+		*(*byte)(unsafe.Add(out, s+total-1)) = byte(w >> 56)
 		return unsafe.String((*byte)(out), s+total)
 	}
 	if (formatStyle == const_FORMAT_AUTO || formatStyle == const_FORMAT_ENGINEERING) && d128_isFIN(x) {
@@ -677,27 +667,14 @@ func formatShortInto(x d128, p unsafe.Pointer) int {
 	dot := (f + 7) >> 3
 	total := shown + dot
 	pt := uint64(ascii_dot) * uint64(dot)
-	m := ^uint64(0) >> ((8 * f) & 63)
-	tail := (w &^ m) | ((w & m) >> ((8 * dot) & 63)) | (pt << ((8 * (7 - f)) & 63))
 	hw := w >> ((8 * (8 - shown)) & 63)
 	before := shown - f
 	lm := ^uint64(0) >> ((64 - 8*before) & 63)
 	head := (hw & lm) | ((hw &^ lm) << 8) | (pt << ((8 * before) & 63))
 
 	*(*byte)(p) = ascii_minus
-	half := total / 2
-	*(*byte)(unsafe.Add(p, s)) = byte(head)
-	*(*byte)(unsafe.Add(p, (s+half)&7)) = byte(head >> ((8 * half) & 63))
-	*(*byte)(unsafe.Add(p, (s+total-1)&15)) = byte(tail >> 56)
-	var scratch [16]byte
-	q := p
-	if total < 4 {
-		q = unsafe.Pointer(&scratch)
-	}
-	u := (total - 4) & 7
-	storeFour(q, s&7, uint32(head))
-	storeFour(q, (s+u/2)&7, uint32(head>>((8*(u/2))&63)))
-	storeFour(q, (s+u)&7, uint32(tail>>32))
+	storeLane(p, int(s), head)
+	*(*byte)(unsafe.Add(p, s+total-1)) = byte(w >> 56)
 	return int(s + total)
 }
 
