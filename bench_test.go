@@ -227,25 +227,25 @@ func BenchmarkString(b *testing.B) {
 	}
 }
 
-// Short values (a coefficient below 10^8, exponent -6 to 0), as telco prints them.
-var benchShort = [8]Decimal128{
+// 8-digit path values (a coefficient below 10^8, exponent -6 to 0), as telco prints them.
+var bench8Digits = [8]Decimal128{
 	MustParse("0.29"), MustParse("1.07"), MustParse("12.34"), MustParse("0.05"),
 	MustParse("-3.10"), MustParse("1234"), MustParse("0.000123"), MustParse("98765.43"),
 }
 
-func BenchmarkStringShort(b *testing.B) {
+func BenchmarkString8Digits(b *testing.B) {
 	i := 0
 	for b.Loop() {
-		benchStr = benchShort[i&7].String()
+		benchStr = bench8Digits[i&7].String()
 		i++
 	}
 }
 
-func BenchmarkAppendShort(b *testing.B) {
+func BenchmarkAppend8Digits(b *testing.B) {
 	buf := make([]byte, 0, 128)
 	i := 0
 	for b.Loop() {
-		buf = benchShort[i&7].Append(buf[:0], StyleAutomatic)
+		buf = bench8Digits[i&7].Append(buf[:0], StyleAutomatic)
 		i++
 	}
 	benchStr = string(buf)
@@ -334,26 +334,26 @@ func BenchmarkFinanceAmortization(b *testing.B) {
 	}
 }
 
-// One-word values past the short path: nine digits, a coefficient of 10^8 or more with
+// One-word values past the 8-digit path: nine digits, a coefficient of 10^8 or more with
 // a point, and exponent forms.
-var benchPastShort = [8]Decimal128{
+var benchPastDigitPaths = [8]Decimal128{
 	MustParse("123456789"), MustParse("1234567890.12"), MustParse("12345678901234.5678"), MustParse("0.0000001234"),
 	MustParse("1E+10"), MustParse("-987654321"), MustParse("100000000.5"), MustParse("1.5E-9"),
 }
 
-func BenchmarkStringPastShort(b *testing.B) {
+func BenchmarkStringPastDigitPaths(b *testing.B) {
 	i := 0
 	for b.Loop() {
-		benchStr = benchPastShort[i&7].String()
+		benchStr = benchPastDigitPaths[i&7].String()
 		i++
 	}
 }
 
-func BenchmarkAppendPastShort(b *testing.B) {
+func BenchmarkAppendPastDigitPaths(b *testing.B) {
 	buf := make([]byte, 0, 128)
 	i := 0
 	for b.Loop() {
-		buf = benchPastShort[i&7].Append(buf[:0], StyleAutomatic)
+		buf = benchPastDigitPaths[i&7].Append(buf[:0], StyleAutomatic)
 		i++
 	}
 	benchStr = string(buf)

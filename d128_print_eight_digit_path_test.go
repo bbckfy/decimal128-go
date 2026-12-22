@@ -2,11 +2,11 @@ package decimal128
 
 import "testing"
 
-// The short path (a coefficient below 10^8, qExp -6 to 0) against the general writer
-// d128ToString: every coefficient below 200,000 and the edges of each power of ten to
-// 10^9, every qExp from -8 to 1, both signs, the auto and engineering styles, through
+// The 8-digit path (a coefficient below 10^8, qExp -6 to 0) against the general writer
+// stringifyDecimalFull: every coefficient below 200,000 and the edges of each power of ten
+// to 10^9, every qExp from -8 to 1, both signs, the auto and engineering styles, through
 // d128_format, Append, and d128_formatInto at two offsets of a larger buffer.
-func TestFormatShortPathMatchesGeneralWriter(t *testing.T) {
+func TestFormat8DigitPathMatchesGeneralWriter(t *testing.T) {
 	coeffs := make([]int64, 0, 200_000+64)
 	for c := int64(0); c < 200_000; c++ {
 		coeffs = append(coeffs, c)
@@ -22,7 +22,7 @@ func TestFormatShortPathMatchesGeneralWriter(t *testing.T) {
 			for _, c := range coeffs {
 				for _, neg := range []bool{false, true} {
 					x := d128_negateIf(d128_fromInt64QExp_ctxnull(c, qExp, nil), neg)
-					want := d128ToString(x, style)
+					want := stringifyDecimalFull(x, style)
 					if got := d128_format(x, style); got != want {
 						t.Fatalf("d128_format(%dE%d, neg %v, style %d) = %q, want %q", c, qExp, neg, style, got, want)
 					}

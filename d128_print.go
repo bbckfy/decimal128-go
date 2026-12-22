@@ -34,18 +34,18 @@ func withStringBuffer(length int, f func(p unsafe.Pointer)) string {
 }
 
 // withExponentBuffer is withStringBuffer for the forms that end with an exponent: the
-// buffer has 3 bytes past the string for putExponentDigits's store.
+// buffer has 3 bytes past the string for renderExponentDigits's store.
 func withExponentBuffer(length int, f func(p unsafe.Pointer)) string {
 	buf := make([]byte, length+3)
 	f(unsafe.Pointer(&buf[0]))
 	return unsafe.String(unsafe.SliceData(buf), length)
 }
 
-// ---- Short path: coefficient below 10^8, qExp from -6 to 0 ----
+// ---- 8-digit path: coefficient below 10^8, qExp from -6 to 0 ----
 //
 // Every style d128_format takes it for writes these values in plain notation: the
 // digits, with a point inside them or after "0." and zeros. The layout is go-decimal's
-// putShort128, and no branch depends on the value. render8Lane gives all eight digits as
+// putShort128, and no branch depends on the value. ascii8Digits gives all eight digits as
 // ASCII digits, zeros on the left, the last in the top byte. Two overlapping 8-byte stores
 // write the result. The first, at out + s, is the shown digits, contiguous: the lane
 // shifted down past the digits not shown. The second, at the point's place, is the point
@@ -59,20 +59,21 @@ func withExponentBuffer(length int, f func(p unsafe.Pointer)) string {
 //
 // This replaced building the result in one register (the digits after the point moved up
 // a byte by masks, the point ORed in, and a byte store for the last digit when the point
-// pushed it off the word), RESULTS; that had replaced exact-length stores with a scratch
-// array, 5.0 -> 3.6 ns into a buffer, 10.1 -> 9.2 ns for a string (M3 Pro).
+// pushed it off the word), 3.60 -> 3.37 ns into a buffer on the 8-digit rows; that had
+// replaced exact-length stores with a scratch array, 5.0 -> 3.6 ns into a buffer,
+// 10.1 -> 9.2 ns for a string (M3 Pro).
 //
 // Go has no tail calls and sets up a function's frame at its entry, so the shape differs
-// by entry. d128_format, whose short path allocates and so has a frame anyway, keeps the
+// by entry. d128_format, whose 8-digit path allocates and so has a frame anyway, keeps the
 // other paths in the same frame after it, with no call (an out-of-line call there cost the
-// values past the short path a second frame). The caller-buffer entry has a leaf,
-// formatShortInto, with no frame or stack check; Decimal128.Append routes to it or to
-// intoFormatPastShortPath itself, so each path is one call from Append. The writer is
-// written out in both, as Go inlines neither a function this size nor its halves; the
-// string entry allocates its buffer between the layout and the stores. A change to one
-// copy must be made in the other.
+// values past the 8-digit path a second frame). The caller-buffer entry has a leaf,
+// renderDecimal8Digits, with no frame or stack check; Decimal128.Append routes to it or to
+// renderDecimalGeneral itself, so each path is one call from Append. The writer is written
+// out in both, as Go inlines neither a function this size nor its halves; the string entry
+// allocates its buffer between the layout and the stores. A change to one copy must be
+// made in the other.
 
-const const_SHORT_COEFF uint64 = 100_000_000 // 10^8
+const const_U64_1E8 uint64 = 100_000_000 // 10^8
 
 // Writes the 4 bytes of `w` to p[off..off+3], low byte first, on any host byte order.
 func storeFour(p unsafe.Pointer, off uint, w uint32) {
@@ -80,9 +81,9 @@ func storeFour(p unsafe.Pointer, off uint, w uint32) {
 }
 
 // d128_format renders `x` as text in `formatStyle`, one of the `FORMAT_*` styles: the
-// short path first, then the other paths in the same frame.
+// 8-digit path first, then the other paths in the same frame.
 func d128_format(x d128, formatStyle int) string {
-	if shortRange(x, formatStyle) {
+	if eightDigitRange(x, formatStyle) {
 		qExp := d128_qExp(x)
 		c := uint64(x.ubdLo64)
 		s := uint(boolToInt64(d128_signFlag(x)))
@@ -90,9 +91,9 @@ func d128_format(x d128, formatStyle int) string {
 			// The string entry returns the small integers' shared strings, as before.
 			return const_SMALL_INTEGER_STRINGS[(s<<const_SMALL_INTEGER_MAXX_POW2|uint(c))&const_SMALL_INTEGER_BCE]
 		}
-		// Short path, layout: c < 10^8 with f = -qExp (0..6) digits after the point.
+		// 8-digit path, layout: c < 10^8 with f = -qExp (0..6) digits after the point.
 		f := uint(-qExp)
-		w := render8Lane(c)
+		w := ascii8Digits(c)
 		c1 := c | 1
 		t := uint(64-bits.LeadingZeros64(c1)) * 1233 >> 12
 		n := t
@@ -113,11 +114,11 @@ func d128_format(x d128, formatStyle int) string {
 		point := bits.RotateLeft64(w>>((8*(8-f))&63)|uint64(ascii_dot)<<56, 8)
 		before := shown - f
 
-		// Short path, stores, into a 16-byte buffer; the string is its first s + total
-		// bytes. With f = 0 the second store repeats the digits at out + s, so that no
-		// store reaches out[16]: a 24-byte buffer measured up to 0.2 ns slower on the
-		// short rows, and an exact-length one (9 to 17 bytes) up to 3.3 ns slower on
-		// mixed lengths.
+		// 8-digit path, stores, into a 16-byte buffer; the string is its first
+		// s + total bytes. With f = 0 the second store repeats the digits at out + s, so
+		// that no store reaches out[16]: a 24-byte buffer measured up to 0.2 ns slower
+		// on the 8-digit rows, and an exact-length one (9 to 17 bytes) up to 3.3 ns
+		// slower on mixed lengths.
 		pointAt := s + before
 		if f == 0 {
 			point, pointAt = digits, s
@@ -129,14 +130,14 @@ func d128_format(x d128, formatStyle int) string {
 		storeLane(out, int(pointAt), point)
 		return unsafe.String((*byte)(out), s+total)
 	}
-	if twoLaneRange(x, formatStyle) {
-		// Two-lane integer path, into a 24-byte buffer; the string is its first
+	if sixteenDigitIntegerRange(x, formatStyle) {
+		// 16-digit integer path, into a 24-byte buffer; the string is its first
 		// s + nh + 8 bytes. One size for every result: an exact-length buffer (9 to 17
 		// bytes, three size classes) was slower on mixed lengths.
 		s := uint(boolToInt64(d128_signFlag(x)))
 		c := uint64(x.ubdLo64)
 		hi := uint64(umulHi_64_64x64(int64(c), const_M_U64_DIV_1E8)) >> const_S_U64_DIV_1E8_HI
-		lo := c - hi*uint64(const_DIVISOR_1E8)
+		lo := c - hi*const_U64_1E8
 		t := uint(64-bits.LeadingZeros64(hi)) * 1233 >> 12
 		nh := t // hi's digits, 1 to 8
 		if hi >= uint64(pow10_128_dw0(int(t))) {
@@ -145,8 +146,8 @@ func d128_format(x d128, formatStyle int) string {
 		buf := make([]byte, 24)
 		out := unsafe.Pointer(unsafe.SliceData(buf))
 		*(*byte)(out) = ascii_minus // overwritten by the first digit unless the sign is set
-		storeLane(out, int(s), render8Lane(hi)>>((8*(8-nh))&63))
-		storeLane(out, int(s+nh), render8Lane(lo))
+		storeLane(out, int(s), ascii8Digits(hi)>>((8*(8-nh))&63))
+		storeLane(out, int(s+nh), ascii8Digits(lo))
 		return unsafe.String((*byte)(out), s+nh+8)
 	}
 	if (formatStyle == const_FORMAT_AUTO || formatStyle == const_FORMAT_ENGINEERING) && d128_isFIN(x) {
@@ -154,7 +155,7 @@ func d128_format(x d128, formatStyle int) string {
 		if c.dw1 == 0 {
 			qExp := d128_qExp(x)
 			if qExp == 0 {
-				return toIntegerString64(d128_signFlag(x), uint64(c.dw0))
+				return stringifyIntegerU64(d128_signFlag(x), uint64(c.dw0))
 			}
 			n := digitLen_int_128(c.dw0, 0)
 			eExp := qExp
@@ -162,54 +163,53 @@ func d128_format(x d128, formatStyle int) string {
 				eExp = qExp + n - 1
 			}
 			if qExp < 0 && eExp >= const_MIN_PLAIN_EXPONENT {
-				return toDecimalPointString64(d128_signFlag(x), uint64(c.dw0), n, -qExp)
+				return stringifyDecimalU64(d128_signFlag(x), uint64(c.dw0), n, -qExp)
 			}
 		}
 	}
-	return d128ToString(x, formatStyle)
+	return stringifyDecimalFull(x, formatStyle)
 }
 
-// ---- Two-lane integer path: coefficient from 10^8 to below 10^16, qExp 0 ----
+// ---- 16-digit integer path: coefficient from 10^8 to below 10^16, qExp 0 ----
 //
 // Every style d128_format takes it for writes these integers in plain notation. The
 // coefficient splits into hi = c / 10^8 (1 to 8 digits, by multiply-high) and lo, its
-// last eight digits; render8Lane gives each as one lane of eight ASCII digits. The hi
+// last eight digits; ascii8Digits gives each as one lane of eight ASCII digits. The hi
 // lane, shifted down past its leading zeros, is stored at out + s; the lo lane, always
 // eight digits, is stored right after hi's digits, over the zero bytes the first store
 // left past them. Two 8-byte stores; no branch depends on the value. No byte is written
 // past the result, the last at most out[16], inside the string entry's 24-byte buffer
-// and d128_formatInto's 64 bytes. Both entries
-// take it right after the short-path test fails; the caller-buffer entry's writer is
-// the leaf formatTwoLaneInto, and the string entry's is written out in d128_format, as
-// Go does not inline a helper for the split. A change to one copy must be made in the
-// other.
+// and d128_formatInto's 64 bytes. Both entries take it right after the 8-digit path's
+// test fails; the caller-buffer entry's writer is the leaf renderInteger16Digits, and the
+// string entry's is written out in d128_format, as Go does not inline a helper for the
+// split. A change to one copy must be made in the other.
 
-const const_TWO_LANE_COEFF uint64 = 10_000_000_000_000_000 // 10^16
+const const_U64_1E16 uint64 = 10_000_000_000_000_000 // 10^16
 
-// twoLaneRange reports whether x takes the two-lane integer path in formatStyle, for a
-// caller that has already found shortRange false: the auto or engineering style, a
-// finite x with qExp 0 and a one-word coefficient below 10^16 (at least 10^8, as the
-// short path takes the rest). Its high word, less the sign, is zero.
-func twoLaneRange(x d128, formatStyle int) bool {
+// sixteenDigitIntegerRange reports whether x takes the 16-digit integer path in
+// formatStyle, for a caller that has already found eightDigitRange false: the auto or
+// engineering style, a finite x with qExp 0 and a one-word coefficient below 10^16 (at
+// least 10^8, as the 8-digit path takes the rest). Its high word, less the sign, is zero.
+func sixteenDigitIntegerRange(x d128, formatStyle int) bool {
 	return formatStyle|const_FORMAT_ENGINEERING == const_FORMAT_ENGINEERING &&
-		x.ubdHi64&^(1<<49) == 0 && uint64(x.ubdLo64) < const_TWO_LANE_COEFF
+		x.ubdHi64&^(1<<49) == 0 && uint64(x.ubdLo64) < const_U64_1E16
 }
 
-// formatTwoLaneInto is d128_formatInto's two-lane integer path, a leaf: it writes to p,
-// which has 64 bytes of room.
-func formatTwoLaneInto(x d128, p unsafe.Pointer) int {
+// renderInteger16Digits is d128_formatInto's 16-digit integer path, a leaf: it writes to
+// p, which has 64 bytes of room.
+func renderInteger16Digits(x d128, p unsafe.Pointer) int {
 	s := uint(boolToInt64(d128_signFlag(x)))
 	c := uint64(x.ubdLo64)
 	hi := uint64(umulHi_64_64x64(int64(c), const_M_U64_DIV_1E8)) >> const_S_U64_DIV_1E8_HI
-	lo := c - hi*uint64(const_DIVISOR_1E8)
+	lo := c - hi*const_U64_1E8
 	t := uint(64-bits.LeadingZeros64(hi)) * 1233 >> 12
 	nh := t // hi's digits, 1 to 8
 	if hi >= uint64(pow10_128_dw0(int(t))) {
 		nh++
 	}
 	*(*byte)(p) = ascii_minus // overwritten by the first digit unless the sign is set
-	storeLane(p, int(s), render8Lane(hi)>>((8*(8-nh))&63))
-	storeLane(p, int(s+nh), render8Lane(lo))
+	storeLane(p, int(s), ascii8Digits(hi)>>((8*(8-nh))&63))
+	storeLane(p, int(s+nh), ascii8Digits(lo))
 	return int(s + nh + 8)
 }
 
@@ -231,25 +231,25 @@ const (
 )
 
 // v < 1e8 -> its 8 decimal digits as one lane: v / 1e4 by multiply-high, then one
-// quadTab entry for each half.
-func render8Lane(v uint64) uint64 {
+// ascii4DigitTable entry for each half.
+func ascii8Digits(v uint64) uint64 {
 	hi, _ := bits.Mul64(v, uint64(const_M_U64_DIV_1E4))
 	hi >>= const_S_U64_DIV_1E4_HI
-	return uint64(quadTabAt(hi)) | uint64(quadTabAt(v-hi*10000))<<32
+	return uint64(ascii4Digits(hi)) | uint64(ascii4Digits(v-hi*10000))<<32
 }
 
 // Builds only the lanes `u` needs: one below 1e8, two below 1e16, else three.
 func u64ToLanes(u uint64) (uint64, uint64, uint64) {
-	if u < uint64(const_DIVISOR_1E8) {
-		return 0, 0, render8Lane(u)
+	if u < const_U64_1E8 {
+		return 0, 0, ascii8Digits(u)
 	}
 	q1 := uint64(umulHi_64_64x64(int64(u), const_M_U64_DIV_1E8)) >> const_S_U64_DIV_1E8_HI
-	l2 := render8Lane(u - q1*uint64(const_DIVISOR_1E8))
-	if q1 < uint64(const_DIVISOR_1E8) {
-		return 0, render8Lane(q1), l2
+	l2 := ascii8Digits(u - q1*const_U64_1E8)
+	if q1 < const_U64_1E8 {
+		return 0, ascii8Digits(q1), l2
 	}
 	q2 := uint64(umulHi_64_64x64(int64(q1), const_M_U64_DIV_1E8)) >> const_S_U64_DIV_1E8_HI
-	return render8Lane(q2), render8Lane(q1 - q2*uint64(const_DIVISOR_1E8)), l2
+	return ascii8Digits(q2), ascii8Digits(q1 - q2*const_U64_1E8), l2
 }
 
 // The 8 characters starting at position p (0..23) of the 24-character digit string.
@@ -274,7 +274,7 @@ func storeLane(p unsafe.Pointer, off int, lane uint64) {
 }
 
 // Integer output of coefficient u.
-func toIntegerString64(sign bool, u uint64) string {
+func stringifyIntegerU64(sign bool, u uint64) string {
 	signBit := boolToInt64(sign)
 	if u < uint64(const_SMALL_INTEGER_MAXX) {
 		raw := (signBit << const_SMALL_INTEGER_MAXX_POW2) + int64(u)
@@ -296,7 +296,7 @@ func toIntegerString64(sign bool, u uint64) string {
 
 // Decimal-point output of an n-digit coefficient u with f digits after the point
 // (f - n <= 5; f <= 6 when n is 0).
-func toDecimalPointString64(sign bool, u uint64, n int, f int) string {
+func stringifyDecimalU64(sign bool, u uint64, n int, f int) string {
 	s := int(boolToInt64(sign))
 	l0, l1, l2 := u64ToLanes(u)
 	p := 24 - n
@@ -329,7 +329,7 @@ func toDecimalPointString64(sign bool, u uint64, n int, f int) string {
 	return unsafe.String((*byte)(ascii), totalLen)
 }
 
-func d128ToString(x d128, formatStyle int) string {
+func stringifyDecimalFull(x d128, formatStyle int) string {
 	if d128_isFIN(x) {
 		return toFiniteString(d128_signFlag(x), d128_qExp(x), d128_u128(x), formatStyle)
 	} else if formatStyle == const_FORMAT_INTEL_LIBBID {
@@ -383,7 +383,7 @@ func toNonFiniteString(x d128) string {
 		i += 1
 		writeByte(ascii, i, ascii_N)
 		i += 1
-		u128ToASCII(digitLen, nanPayload, ascii, i)
+		renderU128(digitLen, nanPayload, ascii, i)
 	})
 }
 
@@ -448,7 +448,7 @@ func putIntegerText(ascii unsafe.Pointer, sign bool, coeff u128, digitLen int) i
 	if sign {
 		writeByte(ascii, 0, ascii_minus)
 	}
-	u128ToASCII(digitLen, coeff, ascii, signLen)
+	renderU128(digitLen, coeff, ascii, signLen)
 	return signLen + digitLen
 }
 
@@ -484,12 +484,12 @@ func putDecimalPointText(ascii unsafe.Pointer, sign bool, qExp int, coeff u128, 
 			writeByte(ascii, idx, ascii_0)
 			idx += 1
 		}
-		u128ToASCII(digitLen, coeff, ascii, signLen+leadingZeroCount+1)
+		renderU128(digitLen, coeff, ascii, signLen+leadingZeroCount+1)
 		return totalLen
 	}
 
 	// leadingZeroCount == 0
-	u128ToASCII(digitLen, coeff, ascii, signLen)
+	renderU128(digitLen, coeff, ascii, signLen)
 	iDot := totalLen - digitsRightOfDecimal - 1
 	// The digits after the point move up one byte, by one overlapping copy.
 	b := unsafe.Slice((*byte)(ascii), totalLen)
@@ -498,13 +498,13 @@ func putDecimalPointText(ascii unsafe.Pointer, sign bool, qExp int, coeff u128, 
 	return totalLen
 }
 
-// Writes the n digits (1 to 4) of an exponent magnitude e < 10^4 to p[off..off+n-1]:
-// one quadTab entry, its leading zeros shifted out, in one 4-byte store. The store's last
-// 4 - n bytes land past the digits; every caller writes the exponent last, at the end of
-// the string, into a withExponentBuffer buffer, whose 3 extra bytes take them.
-func putExponentDigits(p unsafe.Pointer, off int, e int, n int) {
+// Writes the n digits (1 to 4) of an exponent magnitude e < 10^4 to p[off..off+n-1]: one
+// ascii4DigitTable entry, its leading zeros shifted out, in one 4-byte store. The store's
+// last 4 - n bytes land past the digits; every caller writes the exponent last, at the end
+// of the string, into a withExponentBuffer buffer, whose 3 extra bytes take them.
+func renderExponentDigits(p unsafe.Pointer, off int, e int, n int) {
 	verify("", func() bool { return e >= 0 && e < 10000 && n >= 1 && n <= 4 })
-	storeFour(p, uint(off), quadTabAt(uint64(e))>>((8*(4-n))&31))
+	storeFour(p, uint(off), ascii4Digits(uint64(e))>>((8*(4-n))&31))
 }
 
 func toExponentialString(sign bool, eExp int, coeff u128, digitLen int) string {
@@ -530,7 +530,7 @@ func toExponentialString(sign bool, eExp int, coeff u128, digitLen int) string {
 		if sign {
 			writeByte(ascii, 0, ascii_minus)
 		}
-		u128ToASCII(printedDigitLen, coeff, ascii, signLen+decimalPointLen)
+		renderU128(printedDigitLen, coeff, ascii, signLen+decimalPointLen)
 		if decimalPointLen > 0 {
 			writeByte(ascii, signLen, readByte(ascii, signLen+1))
 			writeByte(ascii, signLen+1, ascii_dot)
@@ -538,7 +538,7 @@ func toExponentialString(sign bool, eExp int, coeff u128, digitLen int) string {
 		iE := signLen + decimalPointLen + printedDigitLen
 		writeByte(ascii, iE, ascii_E)
 		writeByte(ascii, iE+1, expSignByte)
-		putExponentDigits(ascii, totalLen-expDigitLen, eExpAbs, expDigitLen)
+		renderExponentDigits(ascii, totalLen-expDigitLen, eExpAbs, expDigitLen)
 	})
 }
 
@@ -612,7 +612,7 @@ func toEngineeringString(sign bool, eExp int, coeff u128, digitLen int) string {
 				decimalPointLen = 1
 			}
 			expAlignZeroCount := min(max(0, 1+fnzExpAdjustment-digitLen), 2)
-			u128ToASCII(digitLen, coeff, ascii, signLen+decimalPointLen)
+			renderU128(digitLen, coeff, ascii, signLen+decimalPointLen)
 
 			if expAlignZeroCount >= 1 {
 				startZeroIdx := signLen + decimalPointLen + digitLen
@@ -635,7 +635,7 @@ func toEngineeringString(sign bool, eExp int, coeff u128, digitLen int) string {
 		if adjustedExp != 0 {
 			writeByte(ascii, i, ascii_E)
 			writeByte(ascii, i+1, expSign)
-			putExponentDigits(ascii, i+2, adjustedExpAbs, expDigitLen)
+			renderExponentDigits(ascii, i+2, adjustedExpAbs, expDigitLen)
 		}
 	})
 }
@@ -661,11 +661,11 @@ func toCoefficientQExpString(sign bool, qExp int, coeff u128, digitLen int) stri
 		if sign {
 			writeByte(ascii, 0, ascii_minus)
 		}
-		u128ToASCII(printedDigitLen, coeff, ascii, signLen)
+		renderU128(printedDigitLen, coeff, ascii, signLen)
 		i := signLen + printedDigitLen
 		writeByte(ascii, i, ascii_E)
 		writeByte(ascii, i+1, expSignByte)
-		putExponentDigits(ascii, i+2, qExpAbs, expDigitLen)
+		renderExponentDigits(ascii, i+2, qExpAbs, expDigitLen)
 	})
 }
 
@@ -692,13 +692,13 @@ func toIntelLibbidNonFinite(x d128) string {
 	return const_INTEL_LIBBID_SPECIAL_STRINGS[index+signBit]
 }
 
-// shortRange reports whether d128_format takes the short path for x in formatStyle: the
-// auto or engineering style, a coefficient below 10^8 and qExp -6 to 0. A non-finite x
+// eightDigitRange reports whether d128_format takes the 8-digit path for x in formatStyle:
+// the auto or engineering style, a coefficient below 10^8 and qExp -6 to 0. A non-finite x
 // fails the qExp test (its top bits read as a qExp above 0).
-func shortRange(x d128, formatStyle int) bool {
+func eightDigitRange(x d128, formatStyle int) bool {
 	return formatStyle|const_FORMAT_ENGINEERING == const_FORMAT_ENGINEERING &&
 		uint64(x.ubdHi64>>50-const_MIN_PLAIN_EXPONENT) <= -const_MIN_PLAIN_EXPONENT &&
-		x.ubdHi64<<15 == 0 && uint64(x.ubdLo64) < const_SHORT_COEFF
+		x.ubdHi64<<15 == 0 && uint64(x.ubdLo64) < const_U64_1E8
 }
 
 // ---- caller-buffer entry ----
@@ -708,32 +708,32 @@ func shortRange(x d128, formatStyle int) bool {
 // `d128_format`. `out` needs 64 bytes of room (`len(out) >= 64`); bytes past the returned
 // length, inside those 64, may be overwritten with scratch. No terminator is written.
 //
-// The routing is `d128_format`'s (Decimal128.Append repeats it): the short path in
-// formatShortInto, the two-lane integer path in formatTwoLaneInto, then in
-// intoFormatPastShortPath plain output of a 64-bit coefficient written straight into `out` by the lane writers below,
-// small integers included; everything else copies the bytes of `d128_format`'s string.
-// The routing and the writers are deliberate twins of `d128_format`'s rather than shared
-// with it: sharing them measurably slowed the string entry. A change to the text layout
-// must be made in both.
+// The routing is `d128_format`'s (Decimal128.Append repeats it): the 8-digit path in
+// renderDecimal8Digits, the 16-digit integer path in renderInteger16Digits, then in
+// renderDecimalGeneral plain output of a 64-bit coefficient written straight into `out` by
+// the lane writers below, small integers included; everything else copies the bytes of
+// `d128_format`'s string. The routing and the writers are deliberate twins of
+// `d128_format`'s rather than shared with it: sharing them measurably slowed the string
+// entry. A change to the text layout must be made in both.
 func d128_formatInto(x d128, formatStyle int, out []byte) int {
 	_ = out[const_FORMAT_INTO_ROOM-1]
-	if shortRange(x, formatStyle) {
-		return formatShortInto(x, unsafe.Pointer(unsafe.SliceData(out)))
+	if eightDigitRange(x, formatStyle) {
+		return renderDecimal8Digits(x, unsafe.Pointer(unsafe.SliceData(out)))
 	}
-	if twoLaneRange(x, formatStyle) {
-		return formatTwoLaneInto(x, unsafe.Pointer(unsafe.SliceData(out)))
+	if sixteenDigitIntegerRange(x, formatStyle) {
+		return renderInteger16Digits(x, unsafe.Pointer(unsafe.SliceData(out)))
 	}
-	return intoFormatPastShortPath(x, formatStyle, out)
+	return renderDecimalGeneral(x, formatStyle, out)
 }
 
-// formatShortInto is d128_formatInto's short path, a leaf: it writes to p, which has
-// 64 bytes of room.
-func formatShortInto(x d128, p unsafe.Pointer) int {
+// renderDecimal8Digits is d128_formatInto's 8-digit path, a leaf: it writes to p, which
+// has 64 bytes of room.
+func renderDecimal8Digits(x d128, p unsafe.Pointer) int {
 	s := uint(boolToInt64(d128_signFlag(x)))
 	c := uint64(x.ubdLo64)
 	qExp := d128_qExp(x)
 	f := uint(-qExp)
-	w := render8Lane(c)
+	w := ascii8Digits(c)
 	c1 := c | 1
 	t := uint(64-bits.LeadingZeros64(c1)) * 1233 >> 12
 	n := t
@@ -754,16 +754,16 @@ func formatShortInto(x d128, p unsafe.Pointer) int {
 	return int(s + total)
 }
 
-// d128_formatInto's paths past the short one.
+// d128_formatInto's paths past the 8-digit and 16-digit integer paths.
 //
 //go:noinline
-func intoFormatPastShortPath(x d128, formatStyle int, out []byte) int {
+func renderDecimalGeneral(x d128, formatStyle int, out []byte) int {
 	if (formatStyle == const_FORMAT_AUTO || formatStyle == const_FORMAT_ENGINEERING) && d128_isFIN(x) {
 		c := d128_u128(x)
 		if c.dw1 == 0 {
 			qExp := d128_qExp(x)
 			if qExp == 0 {
-				return intoIntegerString64(out, d128_signFlag(x), uint64(c.dw0))
+				return renderIntegerU64(out, d128_signFlag(x), uint64(c.dw0))
 			}
 			n := digitLen_int_128(c.dw0, 0)
 			eExp := qExp
@@ -771,7 +771,7 @@ func intoFormatPastShortPath(x d128, formatStyle int, out []byte) int {
 				eExp = qExp + n - 1
 			}
 			if qExp < 0 && eExp >= const_MIN_PLAIN_EXPONENT {
-				return intoDecimalPointString64(out, d128_signFlag(x), uint64(c.dw0), n, -qExp)
+				return renderDecimalU64(out, d128_signFlag(x), uint64(c.dw0), n, -qExp)
 			}
 		} else {
 			// A two-word coefficient (16 digits or more) in plain notation, written
@@ -787,15 +787,15 @@ func intoFormatPastShortPath(x d128, formatStyle int, out []byte) int {
 			}
 		}
 	}
-	return copy(out, d128ToString(x, formatStyle))
+	return copy(out, stringifyDecimalFull(x, formatStyle))
 }
 
 // Room `d128_formatInto` needs in its destination.
 const const_FORMAT_INTO_ROOM = 64
 
-// `d128_formatInto`'s twin of toIntegerString64: writes the integer text of coefficient u
-// into out (64 bytes of room) and returns its length.
-func intoIntegerString64(out []byte, sign bool, u uint64) int {
+// `d128_formatInto`'s twin of stringifyIntegerU64: writes the integer text of coefficient
+// u into out (64 bytes of room) and returns its length.
+func renderIntegerU64(out []byte, sign bool, u uint64) int {
 	ascii := unsafe.Pointer(unsafe.SliceData(out))
 	s := int(boolToInt64(sign))
 	n := digitLen_int_128(int64(u), 0)
@@ -811,10 +811,10 @@ func intoIntegerString64(out []byte, sign bool, u uint64) int {
 	return s + n
 }
 
-// `d128_formatInto`'s twin of toDecimalPointString64: writes the decimal-point text of the
+// `d128_formatInto`'s twin of stringifyDecimalU64: writes the decimal-point text of the
 // n-digit coefficient u with f digits after the point into out (64 bytes of room) and
 // returns its length.
-func intoDecimalPointString64(out []byte, sign bool, u uint64, n int, f int) int {
+func renderDecimalU64(out []byte, sign bool, u uint64, n int, f int) int {
 	ascii := unsafe.Pointer(unsafe.SliceData(out))
 	s := int(boolToInt64(sign))
 	l0, l1, l2 := u64ToLanes(u)

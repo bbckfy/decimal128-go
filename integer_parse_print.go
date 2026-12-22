@@ -54,7 +54,7 @@ func u64ToASCII(digitPrintCount int, value int64, ascii unsafe.Pointer, off int)
 
 // Render the low `digitPrintCount` decimal digits of `value` into `ascii`
 // starting at `off`. Returns `digitPrintCount`.
-func u128ToASCII(digitPrintCount int, value u128, ascii unsafe.Pointer, off int) {
+func renderU128(digitPrintCount int, value u128, ascii unsafe.Pointer, off int) {
 	hi := value.dw1
 	lo := value.dw0
 	ich := off + digitPrintCount
@@ -91,12 +91,13 @@ func u128ToASCII(digitPrintCount int, value u128, ascii unsafe.Pointer, off int)
 	}
 }
 
-// Writes the 8 digits of dw < 1e8 to ascii[offMaxx-8 .. offMaxx-1]: two quadTab stores.
+// Writes the 8 ASCII digits of dw < 1e8 to ascii[offMaxx-8 .. offMaxx-1]: two
+// storeAscii4Digits stores.
 func render8DigitsBeforeIndex(dw int64, ascii unsafe.Pointer, offMaxx int) {
 	abcd := ushr_64_64(umulHi_64_64x64(dw, const_M_U64_DIV_1E4), const_S_U64_DIV_1E4_HI)
 	efgh := dw - (abcd * 10000)
-	storeQuad(ascii, offMaxx-8, uint64(abcd))
-	storeQuad(ascii, offMaxx-4, uint64(efgh))
+	storeAscii4Digits(ascii, offMaxx-8, uint64(abcd))
+	storeAscii4Digits(ascii, offMaxx-4, uint64(efgh))
 }
 
 func renderTailDigitsBeforeIndex(renderDigitCount int, value int64, ascii unsafe.Pointer, offMaxx int) {
@@ -109,7 +110,7 @@ func renderTailDigitsBeforeIndex(renderDigitCount int, value int64, ascii unsafe
 		t0 := ushr_64_64(umulHi_64_64x64(t, const_M_U64_DIV_1E4), const_S_U64_DIV_1E4_HI)
 		abcd := t - (t0 * 10000)
 		t = t0
-		storeQuad(ascii, ib-4, uint64(abcd))
+		storeAscii4Digits(ascii, ib-4, uint64(abcd))
 		ib -= 4
 		remainingDigitCount -= 4
 	}

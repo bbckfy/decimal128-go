@@ -7,10 +7,10 @@ import (
 	"unsafe"
 )
 
-// quadTab[n] is the four ASCII characters of n < 10^4 with leading zeros, the thousands
-// in the low byte, 40 KB of static data. Two entries make the eight-digit lane of
-// render8Lane.
-var quadTab = [10000]uint32{
+// ascii4DigitTable[n] is the four ASCII digits of n < 10^4 with leading zeros, the
+// thousands in the low byte, 40 KB of static data. Two entries make the eight ASCII digits
+// of ascii8Digits.
+var ascii4DigitTable = [10000]uint32{
 	0x30303030, 0x31303030, 0x32303030, 0x33303030, 0x34303030, 0x35303030, 0x36303030, 0x37303030,
 	0x38303030, 0x39303030, 0x30313030, 0x31313030, 0x32313030, 0x33313030, 0x34313030, 0x35313030,
 	0x36313030, 0x37313030, 0x38313030, 0x39313030, 0x30323030, 0x31323030, 0x32323030, 0x33323030,
@@ -1263,14 +1263,15 @@ var quadTab = [10000]uint32{
 	0x32393939, 0x33393939, 0x34393939, 0x35393939, 0x36393939, 0x37393939, 0x38393939, 0x39393939,
 }
 
-// quadTabAt returns quadTab[n] for n < 10^4, read without a bounds check: every caller
-// passes a value below 10^4 by construction (a multiply-high quotient or remainder).
-func quadTabAt(n uint64) uint32 {
-	return *(*uint32)(unsafe.Add(unsafe.Pointer(&quadTab), n*4))
+// ascii4Digits returns ascii4DigitTable[n], n's four ASCII digits, for n < 10^4, read
+// without a bounds check: every caller passes a value below 10^4 by construction (a
+// multiply-high quotient or remainder).
+func ascii4Digits(n uint64) uint32 {
+	return *(*uint32)(unsafe.Add(unsafe.Pointer(&ascii4DigitTable), n*4))
 }
 
-// storeQuad writes the four digits of n < 10^4 to p[off..off+3], the first at p[off], in
-// one store on any host byte order.
-func storeQuad(p unsafe.Pointer, off int, n uint64) {
-	binary.LittleEndian.PutUint32((*[4]byte)(unsafe.Add(p, off))[:], quadTabAt(n))
+// storeAscii4Digits writes the four ASCII digits of n < 10^4 to p[off..off+3], the first
+// at p[off], in one store on any host byte order.
+func storeAscii4Digits(p unsafe.Pointer, off int, n uint64) {
+	binary.LittleEndian.PutUint32((*[4]byte)(unsafe.Add(p, off))[:], ascii4Digits(n))
 }

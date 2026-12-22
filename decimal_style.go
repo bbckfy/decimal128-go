@@ -60,15 +60,15 @@ func (d Decimal128) Text(style Style) string {
 func (d Decimal128) Append(b []byte, style Style) []byte {
 	start := len(b)
 	if cap(b)-start >= const_FORMAT_INTO_ROOM {
-		// d128_formatInto's routing, here so that the short and two-lane paths are leaf calls.
+		// d128_formatInto's routing, here so that the two digit paths are leaf calls.
 		out := b[start : start+const_FORMAT_INTO_ROOM]
 		var n int
-		if shortRange(d.core, int(style)) {
-			n = formatShortInto(d.core, unsafe.Pointer(unsafe.SliceData(out)))
-		} else if twoLaneRange(d.core, int(style)) {
-			n = formatTwoLaneInto(d.core, unsafe.Pointer(unsafe.SliceData(out)))
+		if eightDigitRange(d.core, int(style)) {
+			n = renderDecimal8Digits(d.core, unsafe.Pointer(unsafe.SliceData(out)))
+		} else if sixteenDigitIntegerRange(d.core, int(style)) {
+			n = renderInteger16Digits(d.core, unsafe.Pointer(unsafe.SliceData(out)))
 		} else {
-			n = intoFormatPastShortPath(d.core, int(style), out)
+			n = renderDecimalGeneral(d.core, int(style), out)
 		}
 		return b[:start+n]
 	}
