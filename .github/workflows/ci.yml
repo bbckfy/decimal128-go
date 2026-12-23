@@ -31,12 +31,39 @@ jobs:
         run: go build ./...
 
       - name: Test
-        run: go test ./...
+        env:
+          ROSETTA_REPORT_DIR: ${{ github.workspace }}/rosetta-report/test
+        shell: bash
+        run: |
+          mkdir -p "$ROSETTA_REPORT_DIR"
+          go test ./...
 
       # The race and verify runs repeat the suite; the Cairo vectors (8.9M
       # cases) already ran in the plain test above.
       - name: Test (race)
-        run: go test -race -skip Cairo ./...
+        env:
+          ROSETTA_REPORT_DIR: ${{ github.workspace }}/rosetta-report/race
+        shell: bash
+        run: |
+          mkdir -p "$ROSETTA_REPORT_DIR"
+          go test -race -skip Cairo ./...
 
       - name: Test (assertions armed)
-        run: go test -tags verify -skip Cairo ./...
+        env:
+          ROSETTA_REPORT_DIR: ${{ github.workspace }}/rosetta-report/verify
+        shell: bash
+        run: |
+          mkdir -p "$ROSETTA_REPORT_DIR"
+          go test -tags verify -skip Cairo ./...
+
+      - name: Rosetta totals
+        if: always()
+        shell: bash
+        run: bash .github/rosetta-totals.sh
+      - name: Upload Rosetta reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rosetta-report-test
+          path: rosetta-report/
+          if-no-files-found: ignore

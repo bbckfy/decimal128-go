@@ -451,9 +451,28 @@ func newRosettaReport(runner, source string) *rosettaReport {
 	return r
 }
 
+// emit prints one report line. With ROSETTA_REPORT_DIR set (CI), the line is
+// appended to <dir>/<port>-<runner>-<source>.txt instead of going to the test
+// log: opened, written whole and closed, so that runners in parallel never
+// split a line. The CI step prints the totals and problems from those files.
+func (r *rosettaReport) emit(t *testing.T, format string, args ...any) {
+	line := fmt.Sprintf(format, args...)
+	if dir := os.Getenv("ROSETTA_REPORT_DIR"); dir != "" {
+		path := filepath.Join(dir, rosettaPort+"-"+r.runner+"-"+r.source+".txt")
+		f, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o644)
+		if err == nil {
+			f.Write([]byte(line + "\n"))
+			f.Close()
+			return
+		}
+		fmt.Fprintf(os.Stderr, "rosetta: cannot append to %s\n", path)
+	}
+	t.Log(line)
+}
+
 // file records and prints one file's outcome and checks it against expected.tsv.
 func (r *rosettaReport) file(t *testing.T, name string, res rosettaResult) {
-	t.Logf("ROSETTA %s %s %s %s cases=%d passed=%d skipped=%d failed=%d",
+	r.emit(t, "ROSETTA %s %s %s %s cases=%d passed=%d skipped=%d failed=%d",
 		rosettaPort, r.runner, r.source, name, res.total, res.passed, res.skipped, res.failed)
 	mergeResult(&r.total, res)
 	for tag, n := range res.skipReasons {
@@ -473,7 +492,7 @@ func (r *rosettaReport) file(t *testing.T, name string, res rosettaResult) {
 // finish prints the source total and its skip reasons; every expected row of
 // this runner and source must have been reported.
 func (r *rosettaReport) finish(t *testing.T) {
-	t.Logf("ROSETTA %s %s %s TOTAL cases=%d passed=%d skipped=%d failed=%d",
+	r.emit(t, "ROSETTA %s %s %s TOTAL cases=%d passed=%d skipped=%d failed=%d",
 		rosettaPort, r.runner, r.source, r.total.total, r.total.passed, r.total.skipped, r.total.failed)
 	tags := make([]string, 0, len(r.reasons))
 	for tag := range r.reasons {
@@ -481,7 +500,7 @@ func (r *rosettaReport) finish(t *testing.T) {
 	}
 	sort.Strings(tags)
 	for _, tag := range tags {
-		t.Logf("ROSETTA-SKIP %s %s %s %d %s", rosettaPort, r.runner, r.source, r.reasons[tag], tag)
+		r.emit(t, "ROSETTA-SKIP %s %s %s %d %s", rosettaPort, r.runner, r.source, r.reasons[tag], tag)
 	}
 	r.checkRows(r.reported)
 }
@@ -519,7 +538,7 @@ func (r *rosettaReport) checkRows(files map[string]bool) {
 // need have run).
 func (r *rosettaReport) checkRowsOnly(t *testing.T) {
 	for _, m := range r.mismatches {
-		t.Logf("ROSETTA-MISMATCH %s %s %s %s", rosettaPort, r.runner, r.source, m)
+		r.emit(t, "ROSETTA-MISMATCH %s %s %s %s", rosettaPort, r.runner, r.source, m)
 	}
 	if len(r.mismatches) != 0 {
 		t.Fatalf("%s %s: %d mismatch(es) against expected.tsv (see ROSETTA-MISMATCH)", r.runner, r.source, len(r.mismatches))
@@ -529,7 +548,7 @@ func (r *rosettaReport) checkRowsOnly(t *testing.T) {
 // check is the test-side verdict: cases ran, no failures, no count mismatches.
 func (r *rosettaReport) check(t *testing.T) {
 	for _, m := range r.mismatches {
-		t.Logf("ROSETTA-MISMATCH %s %s %s %s", rosettaPort, r.runner, r.source, m)
+		r.emit(t, "ROSETTA-MISMATCH %s %s %s %s", rosettaPort, r.runner, r.source, m)
 	}
 	if r.total.total == 0 {
 		t.Fatalf("%s %s: no Rosetta cases ran", r.runner, r.source)
