@@ -189,7 +189,7 @@ func roundWords(m fixedPoint192, sh int, e10 int, window int, neg bool, rounding
 
 // fixedPointTrigPi (C's fixedPointTrigPi) returns fn of pi g for the g that
 // base2FloatTrigPi takes: for cos, at least 10^-18.
-func fixedPointTrigPi(fn wideTrigPi, neg bool, n unsignedInt128, k int, a int, rounding round, ctxnull *context) (d128, bool) {
+func fixedPointTrigPi(fn trigPiFunction, neg bool, n unsignedInt128, k int, a int, rounding round, ctxnull *context) (d128, bool) {
 	sci := digitLen_u128(n.lo, n.hi) - k // g is below 10^sci
 	if sci <= -40 {                      // the series' second term is below 10^-79 of the first
 		if fn != const_TRIG_PI_FUNCTION_SIN && fn != const_TRIG_PI_FUNCTION_TAN { // not taken: see the caller
@@ -207,7 +207,7 @@ func fixedPointTrigPi(fn wideTrigPi, neg bool, n unsignedInt128, k int, a int, r
 
 // trigPiOfWords (C's trigPiOfWords) returns fn of pi g, g = o / 2^sh in (0, 1/4], o of
 // len(o) words (at most 10) and at least 2^255, its relative error below 2^-rel.
-func trigPiOfWords(fn wideTrigPi, neg bool, o []uint64, sh int, rel int, rounding round, ctxnull *context) (d128, bool) {
+func trigPiOfWords(fn trigPiFunction, neg bool, o []uint64, sh int, rel int, rounding round, ctxnull *context) (d128, bool) {
 	// sin pi g = sn / 2^(192 + zs), vers pi g = vs / 2^192
 	var sn, vs fixedPoint192
 	var zs int
@@ -329,7 +329,7 @@ func words10Subtract(r, a, b *[10]uint64) {
 // 10^k), G of ten words, whose error is below 2^(128 + a) of its last places: G scaled by
 // 10^-k as wordsDecimal does (fixed_point_exp_log.go), its relative error then 2^-250
 // more.
-func trigPiOfFraction(fn wideTrigPi, neg bool, g *[10]uint64, a int, k int, rounding round, ctxnull *context) (d128, bool) {
+func trigPiOfFraction(fn trigPiFunction, neg bool, g *[10]uint64, a int, k int, rounding round, ctxnull *context) (d128, bool) {
 	top := 9
 	for top >= 0 && g[top] == 0 {
 		top--
@@ -419,7 +419,7 @@ func fixedPointTrig(fn trigFunction, xneg bool, c unsignedInt128, q int, roundin
 	}
 	words10ShiftLeft1(&n4, &n2)
 	near := !words10Less(&d, &n4) // f at most 1/4
-	var kn wideTrigPi
+	var kn trigPiFunction
 	switch fn {
 	case const_TRIG_FUNCTION_SIN:
 		kn = const_TRIG_PI_FUNCTION_COS

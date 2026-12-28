@@ -40,12 +40,12 @@ var const_BASE2_FLOAT_LN2 = [12]uint64{
 	0x27573b291169b825, 0xed2eae35c1382144, 0x559552fb4afa1b10, 0xe7b876206debac98,
 	0x8a0d175b8baafa2b, 0x40f343267298b62d, 0xc9e3b39803f2f6af, 0xb17217f7d1cf79ab}
 
-// wideTrigPi (C's TrigPiFunction) names the half-revolution kernels: sin, cos, tan and cot
+// trigPiFunction (C's TrigPiFunction) names the half-revolution kernels: sin, cos, tan and cot
 // of pi g, for g in (0, 1/4] after the exact reduction of d128_trig_pi.go.
-type wideTrigPi int
+type trigPiFunction int
 
 const (
-	const_TRIG_PI_FUNCTION_SIN wideTrigPi = iota
+	const_TRIG_PI_FUNCTION_SIN trigPiFunction = iota
 	const_TRIG_PI_FUNCTION_COS
 	const_TRIG_PI_FUNCTION_TAN
 	const_TRIG_PI_FUNCTION_COT
@@ -368,7 +368,7 @@ func base2FloatSin(bn int, a base2Float) base2Float {
 
 // base2FloatTrigPiAt (C's trigPi_wBN) returns fn of pi g, g = n 10^-k / 2^a in (0, 1/4]: sin
 // pi g, and cos pi g as sin pi (1/2 - g).
-func base2FloatTrigPiAt(bn int, fn wideTrigPi, neg bool, n unsignedInt128, k int, a int, rounding round, ctxnull *context) (d128, bool) {
+func base2FloatTrigPiAt(bn int, fn trigPiFunction, neg bool, n unsignedInt128, k int, a int, rounding round, ctxnull *context) (d128, bool) {
 	g, pi := base2FloatScale(base2FloatPow10(bn, base2FloatOf128(bn, n), -k), -a), base2FloatLoad(bn, &const_BASE2_FLOAT_PI, 2)
 	sn := base2FloatSin(bn, base2FloatMul(bn, pi, g))
 	v := sn
@@ -518,7 +518,7 @@ func base2FloatAngleAt(bn int, fn arcFunction, pi, neg, left bool, yc unsignedIn
 // nonzero, k at least 1, a 0 or 1) in (0, 1/4], with the sign neg, correctly rounded,
 // with every flag. Never an exact result (d128_trig_pi.go takes those), and for cos, g
 // at least 10^-18 (d128_trig_pi.go nudges 1 below that).
-func base2FloatTrigPi(fn wideTrigPi, neg bool, n unsignedInt128, k int, a int, rounding round, ctxnull *context) d128 {
+func base2FloatTrigPi(fn trigPiFunction, neg bool, n unsignedInt128, k int, a int, rounding round, ctxnull *context) d128 {
 	if r, ok := base2FloatTrigPiAt(6, fn, neg, n, k, a, rounding, ctxnull); ok {
 		return r
 	}
