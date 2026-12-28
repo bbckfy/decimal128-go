@@ -8,12 +8,12 @@
 // same kernels. The inverse functions: the angle of a point (x, y) from a table of
 // atan((2j + 1)/128), j from 0 to 63, one division and a short series; for y/x below
 // 2^-11 the series alone; asin and acos through the root of 1 - a^2 by a Newton
-// reciprocal root. A 4-word binary floating point (wide_precision_arithmetic.go) and a
+// reciprocal root. A 4-word binary floating point (base2_float_arithmetic.go) and a
 // window of 130 bits behind them for short arguments near 0. Like
 // fixed_point_hyperbolic.go's functions, each returns the correctly rounded result with
 // ok true, and its flags in ctxnull, when its error bound decides the rounding, and ok
 // false, with no result and no flags, when it does not; the caller then takes the
-// wide-precision kernel (wide_precision_kernel.go).
+// base-2 float kernel (base2_float_kernel.go).
 //
 // Ported from decimal128-c (core/src/FixedPointTrig.c, core/include/FixedPointTrig.h).
 
@@ -27,7 +27,7 @@ import (
 // trigRoundValue (C's roundValue in FixedPointTrig.c) returns v times 10^e10, v at least
 // 10^-42 and below 2^128, rounded, its relative error being below 2^-(window + 114) (a
 // 34-digit value is below 2^113 units).
-func trigRoundValue(v wideFloat, e10 int, window int, neg bool, rounding round, ctxnull *context) (d128, bool) {
+func trigRoundValue(v base2Float, e10 int, window int, neg bool, rounding round, ctxnull *context) (d128, bool) {
 	m := [5]uint64{0, v.w[0], v.w[1], v.w[2], v.w[3]} // v = m / 2^(320 - v.e)
 	guess := int(math.Floor((float64(v.e) - 1) * 0.30102999566398120))
 	z, aboveHalf, guess, ok := fixedDecimal(m[:], 320-v.e, guess, window)
@@ -39,21 +39,21 @@ func trigRoundValue(v wideFloat, e10 int, window int, neg bool, rounding round, 
 
 // sinOverT (C's sinOverT): sin t / t = 1 - t^2/3! + t^4/5! - ..., for t below 2^-9.9: ten
 // terms leave out less than 2^-250.
-func sinOverT(t2 wideFloat) wideFloat {
-	one := wideOf(4, 1)
+func sinOverT(t2 base2Float) base2Float {
+	one := base2FloatOf(4, 1)
 	s := one
 	for n := uint64(10); n >= 1; n-- {
-		s = wideSub(4, one, wideDivw(4, wideMul(4, t2, s), (2*n)*(2*n+1)))
+		s = base2FloatSub(4, one, base2FloatDivw(4, base2FloatMul(4, t2, s), (2*n)*(2*n+1)))
 	}
 	return s
 }
 
 // cosSeries (C's cosSeries): cos t = 1 - t^2/2! + t^4/4! - ...
-func cosSeries(t2 wideFloat) wideFloat {
-	one := wideOf(4, 1)
+func cosSeries(t2 base2Float) base2Float {
+	one := base2FloatOf(4, 1)
 	s := one
 	for n := uint64(10); n >= 1; n-- {
-		s = wideSub(4, one, wideDivw(4, wideMul(4, t2, s), (2*n-1)*(2*n)))
+		s = base2FloatSub(4, one, base2FloatDivw(4, base2FloatMul(4, t2, s), (2*n-1)*(2*n)))
 	}
 	return s
 }
@@ -188,16 +188,16 @@ func roundWords(m fixedPoint192, sh int, e10 int, window int, neg bool, rounding
 }
 
 // fixedPointTrigPi (C's fixedPointTrigPi) returns fn of pi g for the g that
-// widePrecisionTrigPi takes: for cos, at least 10^-18.
+// base2FloatTrigPi takes: for cos, at least 10^-18.
 func fixedPointTrigPi(fn wideTrigPi, neg bool, n unsignedInt128, k int, a int, rounding round, ctxnull *context) (d128, bool) {
 	sci := digitLen_u128(n.lo, n.hi) - k // g is below 10^sci
 	if sci <= -40 {                      // the series' second term is below 10^-79 of the first
-		if fn != const_WIDE_SIN_PI && fn != const_WIDE_TAN_PI { // not taken: see the caller
+		if fn != const_TRIG_PI_FUNCTION_SIN && fn != const_TRIG_PI_FUNCTION_TAN { // not taken: see the caller
 			return d128{}, false
 		}
 		// pi n / 2^a / 100, times 10^(2 - k), below 10^33 for fixedDecimal: sin a little
 		// below, tan a little above
-		v := wideDivPow10w(4, wideScale(wideMul(4, wideLoad(4, &const_WIDE_PI, 2), wideOf128(4, n)), -a), 2)
+		v := base2FloatDivPow10w(4, base2FloatScale(base2FloatMul(4, base2FloatLoad(4, &const_BASE2_FLOAT_PI, 2), base2FloatOf128(4, n)), -a), 2)
 		return trigRoundValue(v, 2-k, 130, neg, rounding, ctxnull)
 	}
 	var o [7]uint64
@@ -215,9 +215,9 @@ func trigPiOfWords(fn wideTrigPi, neg bool, o []uint64, sh int, rel int, roundin
 	for o[top] == 0 {
 		top--
 	}
-	nbits := 64*top + bits.Len64(o[top])     // g in [2^(nbits - 1 - sh), 2^(nbits - sh))
-	zg := sh - nbits                         // g = G 2^-zg, G in [1/2, 1)
-	if fn == const_WIDE_COS_PI && zg >= 61 { // 1 - (pi g)^2/2, below a tenth of a unit from 1
+	nbits := 64*top + bits.Len64(o[top])              // g in [2^(nbits - 1 - sh), 2^(nbits - sh))
+	zg := sh - nbits                                  // g = G 2^-zg, G in [1/2, 1)
+	if fn == const_TRIG_PI_FUNCTION_COS && zg >= 61 { // 1 - (pi g)^2/2, below a tenth of a unit from 1
 		return fixedNudge(neg, unsignedInt128{lo: 1}, 0, false, rounding, ctxnull), true
 	}
 	if zg >= 13 { // g below 2^-12: t = pi g = T 2^(2 - zg), T = (pi/4) G in [0.39, 0.79)
@@ -268,11 +268,11 @@ func trigPiOfWords(fn wideTrigPi, neg bool, o []uint64, sh int, rel int, roundin
 		c = fixedSubtract(&zero, &vs)
 	}
 	switch fn {
-	case const_WIDE_SIN_PI:
+	case const_TRIG_PI_FUNCTION_SIN:
 		return roundWords(sn, 192+zs, 0, min(cp, 62), neg, rounding, ctxnull)
-	case const_WIDE_COS_PI:
+	case const_TRIG_PI_FUNCTION_COS:
 		return roundWords(c, 192, 0, min(cp, 72), neg, rounding, ctxnull)
-	case const_WIDE_TAN_PI: // sin / cos = 2 sin (1/(2 cos))
+	case const_TRIG_PI_FUNCTION_TAN: // sin / cos = 2 sin (1/(2 cos))
 		hr := halfReciprocal(c)
 		return roundWords(fixedMultiply(&sn, &hr), 191+zs, 0, min(cp, 62), neg, rounding, ctxnull)
 	default: // cos / sin, sin normalized to [1/2, 1) by z
@@ -361,8 +361,8 @@ func trigPiOfFraction(fn wideTrigPi, neg bool, g *[10]uint64, a int, k int, roun
 // 1/pi, its integer part split off exactly and its fraction folded as fixedPointTrigPi's
 // caller does, then the same kernels. The bits a fraction loses near a multiple of pi/2
 // narrow the rounding window, so that a result it cannot decide goes to the
-// wide-precision kernel (widePrecisionTrig).
-func fixedPointTrig(fn wideTrig, xneg bool, c unsignedInt128, q int, rounding round, ctxnull *context) (d128, bool) {
+// base-2 float kernel (base2FloatTrig).
+func fixedPointTrig(fn trigFunction, xneg bool, c unsignedInt128, q int, rounding round, ctxnull *context) (d128, bool) {
 	// |x| / pi = c 10^q / pi = y / (2^512 10^k): y low by below X 2^-512 of a unit, below
 	// 2^128 last places.
 	x := c
@@ -379,12 +379,12 @@ func fixedPointTrig(fn wideTrig, xneg bool, c unsignedInt128, q int, rounding ro
 	xw := [2]uint64{x.lo, x.hi}
 	wordsMultiply(y[:], const_TRIG_INV_PI[:], xw[:])
 	if k > 34 { // |x| below 1/10: g = |x| / pi
-		kn, neg := const_WIDE_TAN_PI, xneg
+		kn, neg := const_TRIG_PI_FUNCTION_TAN, xneg
 		switch fn {
-		case const_WIDE_SIN:
-			kn = const_WIDE_SIN_PI
-		case const_WIDE_COS:
-			kn, neg = const_WIDE_COS_PI, false
+		case const_TRIG_FUNCTION_SIN:
+			kn = const_TRIG_PI_FUNCTION_SIN
+		case const_TRIG_FUNCTION_COS:
+			kn, neg = const_TRIG_PI_FUNCTION_COS, false
 		}
 		return trigPiOfFraction(kn, neg, &y, 0, k, rounding, ctxnull)
 	}
@@ -404,16 +404,16 @@ func fixedPointTrig(fn wideTrig, xneg bool, c unsignedInt128, q int, rounding ro
 	// sin pi (m + f) = (-1)^m sin pi f, cos likewise; tan has the period 1
 	neg := xneg
 	switch fn {
-	case const_WIDE_SIN:
+	case const_TRIG_FUNCTION_SIN:
 		neg = xneg != odd
-	case const_WIDE_COS:
+	case const_TRIG_FUNCTION_COS:
 		neg = odd
 	}
 	words10ShiftLeft1(&n2, &n)
 	if words10Less(&d, &n2) { // f above 1/2: sin pi (1 - f) = sin pi f, cos and tan change sign
 		words10Subtract(&n, &d, &n)
 		words10ShiftLeft1(&n2, &n)
-		if fn != const_WIDE_SIN {
+		if fn != const_TRIG_FUNCTION_SIN {
 			neg = !neg
 		}
 	}
@@ -421,20 +421,20 @@ func fixedPointTrig(fn wideTrig, xneg bool, c unsignedInt128, q int, rounding ro
 	near := !words10Less(&d, &n4) // f at most 1/4
 	var kn wideTrigPi
 	switch fn {
-	case const_WIDE_SIN:
-		kn = const_WIDE_COS_PI
+	case const_TRIG_FUNCTION_SIN:
+		kn = const_TRIG_PI_FUNCTION_COS
 		if near {
-			kn = const_WIDE_SIN_PI
+			kn = const_TRIG_PI_FUNCTION_SIN
 		}
-	case const_WIDE_COS:
-		kn = const_WIDE_SIN_PI
+	case const_TRIG_FUNCTION_COS:
+		kn = const_TRIG_PI_FUNCTION_SIN
 		if near {
-			kn = const_WIDE_COS_PI
+			kn = const_TRIG_PI_FUNCTION_COS
 		}
 	default:
-		kn = const_WIDE_COT_PI
+		kn = const_TRIG_PI_FUNCTION_COT
 		if near {
-			kn = const_WIDE_TAN_PI
+			kn = const_TRIG_PI_FUNCTION_TAN
 		}
 	}
 	if near {
@@ -448,22 +448,22 @@ func fixedPointTrig(fn wideTrig, xneg bool, c unsignedInt128, q int, rounding ro
 // 10^-20 to below 10^-3, in a 4-word binary floating point and a window of 130 bits, for
 // the short x whose series' first terms are exact in 34 digits and so leave the result
 // too near a rounding boundary for fixedPointTrig.
-func fixedPointTrigNearZero(fn wideTrig, xneg bool, c unsignedInt128, q int, rounding round, ctxnull *context) (d128, bool) {
+func fixedPointTrigNearZero(fn trigFunction, xneg bool, c unsignedInt128, q int, rounding round, ctxnull *context) (d128, bool) {
 	// The series in x itself, each 4-word step within 2^-252 of it: R above 244, so the
 	// window can be 130, as for the hyperbolic functions near 0. It must be that wide for a
 	// short x, whose first terms can be exact in 34 digits: cos 1E-15 = 1 - 5E-31 + 4.2E-62.
-	x := widePow10(4, wideOf128(4, c), q)
-	x2 := wideSquare(4, x)
-	var v wideFloat
+	x := base2FloatPow10(4, base2FloatOf128(4, c), q)
+	x2 := base2FloatSquare(4, x)
+	var v base2Float
 	switch fn {
-	case const_WIDE_SIN:
-		v = wideMul(4, x, sinOverT(x2))
-	case const_WIDE_COS:
+	case const_TRIG_FUNCTION_SIN:
+		v = base2FloatMul(4, x, sinOverT(x2))
+	case const_TRIG_FUNCTION_COS:
 		v = cosSeries(x2)
 	default:
-		v = wideDiv(4, wideMul(4, x, sinOverT(x2)), cosSeries(x2))
+		v = base2FloatDiv(4, base2FloatMul(4, x, sinOverT(x2)), cosSeries(x2))
 	}
-	return trigRoundValue(v, 0, 130, fn != const_WIDE_COS && xneg, rounding, ctxnull)
+	return trigRoundValue(v, 0, 130, fn != const_TRIG_FUNCTION_COS && xneg, rounding, ctxnull)
 }
 
 // ---- The inverse functions: the angle of a point (x, y), from atan((2j + 1)/128) and one
@@ -707,22 +707,22 @@ func fixedPointArcNearZero(asin, neg bool, yc, xc unsignedInt128, q int, roundin
 	// terms can be exact in 34 digits (asin 6E-16 = 6E-16 + 3.6E-47 + ...). t below 10^-3:
 	// 13 terms leave out below t^28 < 2^-279 of it; each 4-word step is within 2^-252, so R
 	// is above 244 and the window 130.
-	t := wideDiv(4, widePow10(4, wideOf128(4, yc), q), wideOf128(4, xc))
-	t2, one := wideSquare(4, t), wideOf(4, 1)
-	var s wideFloat
+	t := base2FloatDiv(4, base2FloatPow10(4, base2FloatOf128(4, yc), q), base2FloatOf128(4, xc))
+	t2, one := base2FloatSquare(4, t), base2FloatOf(4, 1)
+	var s base2Float
 	if asin { // asin t = t (1 + t^2/6 (1 + 9 t^2/20 (1 + ...))), the ratios (2k - 1)^2 / (2k (2k + 1))
 		s = one
 		for k := uint64(13); k >= 1; k-- {
-			s = wideAdd(4, one, wideDivw(4, wideMulw(4, wideMul(4, t2, s), (2*k-1)*(2*k-1)), (2*k)*(2*k+1)))
+			s = base2FloatAdd(4, one, base2FloatDivw(4, base2FloatMulw(4, base2FloatMul(4, t2, s), (2*k-1)*(2*k-1)), (2*k)*(2*k+1)))
 		}
 	} else { // atan t = t (1 - t^2/3 + t^4/5 - ...)
-		s = wideDivw(4, one, 27)
+		s = base2FloatDivw(4, one, 27)
 		for k := uint64(12); ; k-- {
-			s = wideSub(4, wideDivw(4, one, 2*k+1), wideMul(4, t2, s))
+			s = base2FloatSub(4, base2FloatDivw(4, one, 2*k+1), base2FloatMul(4, t2, s))
 			if k == 0 {
 				break
 			}
 		}
 	}
-	return trigRoundValue(wideMul(4, t, s), 0, 130, neg, rounding, ctxnull)
+	return trigRoundValue(base2FloatMul(4, t, s), 0, 130, neg, rounding, ctxnull)
 }

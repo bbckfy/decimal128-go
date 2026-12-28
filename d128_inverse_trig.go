@@ -14,7 +14,7 @@
 // (src/bid128_trig.c, arc, atan, atan2) for the special values and the tiny arguments,
 // with the half-revolution forms added: the angle of a point, in fixed point
 // (fixed_point_trig.go) or, when its error bound does not decide the rounding, in the
-// wide-precision kernel (wide_precision_kernel.go). Tiny arguments: asin x = x + x^3/6 +
+// base-2 float kernel (base2_float_kernel.go). Tiny arguments: asin x = x + x^3/6 +
 // ... is x nudged away from zero, atan x = x - x^3/3 + ... toward it; a tiny y/x makes
 // atan2 a nudge of y/x, of pi or of pi/2.
 
@@ -136,7 +136,7 @@ func arcAngle(pi, neg, left bool, yc unsignedInt128, yq int, xc unsignedInt128, 
 		if r, ok := fixedPointAngle(true, neg, false, yc, xc, q, e10, rounding, ctxnull); ok {
 			return r
 		}
-		return widePrecisionAngle(const_WIDE_ATAN2, true, neg, false, yc, yq, xc, xq, rounding, ctxnull)
+		return base2FloatAngle(const_ARC_FUNCTION_ATAN2, true, neg, false, yc, yq, xc, xq, rounding, ctxnull)
 	}
 	if r, ok := fixedPointAngle(pi, neg, left, yc, xc, yq-xq, 0, rounding, ctxnull); ok {
 		return r
@@ -153,7 +153,7 @@ func arcAngle(pi, neg, left bool, yc unsignedInt128, yq int, xc unsignedInt128, 
 			return arcQuotientRounded(neg, z, e, true, rounding, ctxnull)
 		}
 	}
-	return widePrecisionAngle(const_WIDE_ATAN2, pi, neg, left, yc, yq, xc, xq, rounding, ctxnull)
+	return base2FloatAngle(const_ARC_FUNCTION_ATAN2, pi, neg, left, yc, yq, xc, xq, rounding, ctxnull)
 }
 
 // arcTangent (C's arcTangent) returns atan or atanPi of x.
@@ -249,7 +249,7 @@ func arcSineCosine(acos, pi bool, x d128, rounding round, ctxnull *context) d128
 		if r, ok := fixedPointAngle(true, neg, false, c, unsignedInt128{lo: 1}, qs, e10, rounding, ctxnull); ok {
 			return r
 		}
-		return widePrecisionAngle(const_WIDE_ASIN, true, neg, false, c, q, unsignedInt128{}, 0, rounding, ctxnull)
+		return base2FloatAngle(const_ARC_FUNCTION_ASIN, true, neg, false, c, q, unsignedInt128{}, 0, rounding, ctxnull)
 	}
 	if r, ok := fixedPointArcSinCos(acos, pi, neg, c, q, rounding, ctxnull); ok {
 		return r
@@ -260,9 +260,9 @@ func arcSineCosine(acos, pi bool, x d128, rounding round, ctxnull *context) d128
 		}
 	}
 	if acos {
-		return widePrecisionAngle(const_WIDE_ACOS, pi, false, neg, unsignedInt128{}, 0, c, q, rounding, ctxnull)
+		return base2FloatAngle(const_ARC_FUNCTION_ACOS, pi, false, neg, unsignedInt128{}, 0, c, q, rounding, ctxnull)
 	}
-	return widePrecisionAngle(const_WIDE_ASIN, pi, neg, false, c, q, unsignedInt128{}, 0, rounding, ctxnull)
+	return base2FloatAngle(const_ARC_FUNCTION_ASIN, pi, neg, false, c, q, unsignedInt128{}, 0, rounding, ctxnull)
 }
 
 // scaleTen (C's scaleTen) returns c 10^k, below 10^34.

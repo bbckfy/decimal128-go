@@ -13,8 +13,8 @@
 // which the symmetries fold to g in (0, 1/4], and the result is sin, cos, tan or cot of pi
 // g. An integer x (k at most 0) and the folds that land on 0, 1/4 or 1/2 are the exact
 // results; the rest go to the fixed-point kernels (fixed_point_trig.go) or, when their
-// error bound does not decide the rounding, to the wide-precision kernel
-// (wide_precision_kernel.go).
+// error bound does not decide the rounding, to the base-2 float kernel
+// (base2_float_kernel.go).
 
 package decimal128
 
@@ -29,14 +29,14 @@ const (
 
 // trigPiKernel (C's kernel in D128TrigPi.c).
 func trigPiKernel(fn wideTrigPi, neg bool, n unsignedInt128, k int, a int, rounding round, ctxnull *context) d128 {
-	if fn == const_WIDE_COS_PI && digitLen_u128(n.lo, n.hi)-k <= -18 {
+	if fn == const_TRIG_PI_FUNCTION_COS && digitLen_u128(n.lo, n.hi)-k <= -18 {
 		// cos pi g = 1 - (pi g)^2/2 + ..., g below 10^-18: less than a tenth of a unit below 1
 		return fixedNudge(neg, unsignedInt128{lo: 1}, 0, false, rounding, ctxnull)
 	}
 	if r, ok := fixedPointTrigPi(fn, neg, n, k, a, rounding, ctxnull); ok {
 		return r
 	}
-	return widePrecisionTrigPi(fn, neg, n, k, a, rounding, ctxnull)
+	return base2FloatTrigPi(fn, neg, n, k, a, rounding, ctxnull)
 }
 
 // trigPiOne (C's one in D128TrigPi.c) returns +-1, exactly.
@@ -78,11 +78,11 @@ func trigPi(fn trigPiFunction, x d128, rounding round, ctxnull *context) d128 {
 	if k > 34 { // |x| below 1/10
 		switch fn {
 		case const_TRIG_SIN_PI:
-			return trigPiKernel(const_WIDE_SIN_PI, xneg, c, k, 0, rounding, ctxnull)
+			return trigPiKernel(const_TRIG_PI_FUNCTION_SIN, xneg, c, k, 0, rounding, ctxnull)
 		case const_TRIG_COS_PI:
-			return trigPiKernel(const_WIDE_COS_PI, false, c, k, 0, rounding, ctxnull)
+			return trigPiKernel(const_TRIG_PI_FUNCTION_COS, false, c, k, 0, rounding, ctxnull)
 		default:
-			return trigPiKernel(const_WIDE_TAN_PI, xneg, c, k, 0, rounding, ctxnull)
+			return trigPiKernel(const_TRIG_PI_FUNCTION_TAN, xneg, c, k, 0, rounding, ctxnull)
 		}
 	}
 	// |x| = m + lo / 10^k, m odd or even
@@ -113,9 +113,9 @@ func trigPi(fn trigPiFunction, x d128, rounding round, ctxnull *context) d128 {
 			return trigPiOne(neg, ctxnull)
 		}
 		if isBelow128(lo4, d) {
-			return trigPiKernel(const_WIDE_TAN_PI, neg, lo, k, 0, rounding, ctxnull)
+			return trigPiKernel(const_TRIG_PI_FUNCTION_TAN, neg, lo, k, 0, rounding, ctxnull)
 		}
-		return trigPiKernel(const_WIDE_COT_PI, neg, subtractUnsigned128(d, lo2), k, 1, rounding, ctxnull) // tan pi f = cot pi (1/2 - f)
+		return trigPiKernel(const_TRIG_PI_FUNCTION_COT, neg, subtractUnsigned128(d, lo2), k, 1, rounding, ctxnull) // tan pi f = cot pi (1/2 - f)
 	}
 	// sin pi (m + f) = (-1)^m sin pi f, cos pi (m + f) = (-1)^m cos pi f
 	neg := odd
@@ -137,9 +137,9 @@ func trigPi(fn trigPiFunction, x d128, rounding round, ctxnull *context) d128 {
 	}
 	lo4 := addUnsigned128(lo2, lo2)
 	near := !isBelow128(d, lo4) // f at most 1/4: the kernel of the function itself
-	kn := const_WIDE_COS_PI
+	kn := const_TRIG_PI_FUNCTION_COS
 	if (fn == const_TRIG_SIN_PI) == near {
-		kn = const_WIDE_SIN_PI
+		kn = const_TRIG_PI_FUNCTION_SIN
 	}
 	if near {
 		return trigPiKernel(kn, neg, lo, k, 0, rounding, ctxnull)
