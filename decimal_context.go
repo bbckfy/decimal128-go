@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // The public IEEE 754 arithmetic context: a rounding direction plus an
 // accumulating sink of raised exception flags.
 //

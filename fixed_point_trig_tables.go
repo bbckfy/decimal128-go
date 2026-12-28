@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Fixed-point constants of the trigonometric functions (fixed_point_trig.go), least
 // significant word first, 192 fraction bits, rounded to nearest: transcribed by a script
 // from decimal128-c (core/include/FixedPointTrigTables.h, written by

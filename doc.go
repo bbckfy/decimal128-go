@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Package decimal128 is a native Go implementation of IEEE 754-2019 decimal128.
 //
 // It is a native port (not a binding over the C core), structured per

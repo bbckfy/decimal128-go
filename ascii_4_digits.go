@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Generated: entry n is "%04d" of n, byte 0 in the low byte.
 
 package decimal128

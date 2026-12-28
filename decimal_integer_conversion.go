@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Conversion to a 64-bit integer (IEEE 754 convertToInteger family).
 //
 // Three separable concerns, kept distinct — and, unlike the old model, with no

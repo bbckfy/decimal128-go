@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 package decimal128
 
 // Result aggregate for the 128-bit subAbs form (PrimitiveLayer.md D2, D14):

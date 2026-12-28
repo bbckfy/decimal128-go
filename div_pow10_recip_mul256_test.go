@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 package decimal128
 
 // Vector test for divPow10_q128res_256_recipmul: quotient and residue of

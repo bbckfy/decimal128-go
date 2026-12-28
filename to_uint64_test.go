@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 package decimal128
 
 // d128_toUInt64TowardZero_ctxnull: truncate toward zero to uint64; returns 0 and

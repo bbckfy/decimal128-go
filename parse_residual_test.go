@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 package decimal128
 
 // d128_parse — IEEE 754-2019 §5.4.2 convertFromDecimalCharacter, strict form.

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Package decimal128 implements IEEE 754-2019 decimal128 floating point.
 //
 // Decimal128 is the public, Go-idiomatic face of the library; it wraps the

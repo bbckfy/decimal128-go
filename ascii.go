@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // ASCII byte constants used by parse and print (from D128Constants.swift).
 
 package decimal128

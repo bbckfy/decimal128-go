@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Rounding-to-integral, adjacent values, scaling, and quantum operations. Bare
 // (quiet, ties-to-even) forms and the quantum predicates are methods on
 // Decimal128; the directed round-to-integral lives on Rounding; the flag-tracking

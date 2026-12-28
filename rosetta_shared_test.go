@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 package decimal128
 
 // Rosetta — the shared run set (RosettaHarnessAlignmentWorkOrder.md R-1..R-4).

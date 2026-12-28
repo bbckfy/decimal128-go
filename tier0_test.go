@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 package decimal128
 
 // Tier-0 conformance (PrimitiveLayer.md Section 3.2). The cases deliberately

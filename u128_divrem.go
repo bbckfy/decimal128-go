@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // The 128-bit divRem family (PrimitiveLayer.md Section 4.2, D15).
 //
 // In Go: divRem_q128r64 uses the hardware 128/64 (bits.Div64). divRem_q128r128 follows

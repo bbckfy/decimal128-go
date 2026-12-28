@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // The constants of the elementary functions, least significant word first, copied by a
 // script from decimal128-c 670cf10 (core/include/FixedPointTables.h, which
 // decimal128-c-libbid 7180e91's make_fixed_tables.py wrote, and the ln 2 and ln 10 words

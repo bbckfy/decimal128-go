@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Public rounding-direction enum and the modifier-as-receiver arithmetic that
 // rounds in a chosen direction (no flag tracking — the no-flag counterpart of
 // Context arithmetic).

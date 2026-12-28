@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 package decimal128
 
 // mulPow10 conformance (PrimitiveLayer.md Section 4.4), cross-checked against

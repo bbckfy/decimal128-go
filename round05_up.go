@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // The cold route for GDAS round-05up. The rounding engine (round.go, finalize.go)
 // never sees const_ROUND_05_UP. Instead, each operation's rounding entry recognizes
 // it and re-enters itself with const_ROUND_TOWARD_ZERO and a local flag sink, then

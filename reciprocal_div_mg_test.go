@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 package decimal128
 
 // The Möller–Granlund DIV3BY2 step (divRem_q64r128_192x128x64_v_mg) against

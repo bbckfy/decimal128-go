@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // The bool → 0/1 conversions (CrossPlatformArchitecture.md §4.5: signFlag is a
 // bool, signBit a 0/1 int). Swift writes `(b) ? 1 : 0`; Go has no conditional
 // expression and no bool-to-int conversion, so the two spellings live here.

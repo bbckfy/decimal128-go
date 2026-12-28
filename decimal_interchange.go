@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // IEEE 754-2019 interchange encodings as 128-bit values (a high/low uint64
 // pair). Two encodings are standardized:
 //

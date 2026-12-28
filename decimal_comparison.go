@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Three-way comparison: the numeric IEEE 754 comparison (which can be
 // unordered) and the total-order comparison (which never is), plus the named
 // quiet predicates and the flag-tracking context forms.

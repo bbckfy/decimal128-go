@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Computational operations beyond the four basic operators, at all three rung
 // levels: the bare forms (ties-to-even, quiet) are methods on Decimal128; the
 // rounding-direction forms (round in a chosen direction, no flags) are methods

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // A small multiple-precision binary floating-point arithmetic, and the correctly
 // rounded evaluation built on it: a port of Go's math/decimal (internal/decimal mp.go
 // and elementary.go) by way of decimal128-c (core/src/MultiPrecisionElementary.c), so

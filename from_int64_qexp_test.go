@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 package decimal128
 
 // FromInt64QExp: n * 10^qExp from a signed coefficient and a quantum exponent.

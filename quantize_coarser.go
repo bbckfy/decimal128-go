@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Quantize to a coarser quantum, from an exact division by a power of ten.
 
 package decimal128

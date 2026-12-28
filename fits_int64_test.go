@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 package decimal128
 
 // Range predicates d128_fitsInt64 / d128_fitsUInt64 (rounding-independent,

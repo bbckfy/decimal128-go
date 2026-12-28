@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // IEEE minimum/maximum, finer classification, and sign composition. (The
 // total-order predicate lives in decimal_comparison.go alongside the other
 // comparisons.)

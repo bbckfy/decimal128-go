@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Public financial functions over Decimal128, forwarding to the core
 // BasicFinance implementation (one byte-identical algorithm per platform). All
 // compute at ties-to-even, quiet.

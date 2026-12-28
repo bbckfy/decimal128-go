@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // The public IEEE 754-2019 exception-flag set, a value snapshot read from a
 // Context. The bit positions are identical to the core's exception754 ordering,
 // so a snapshot crosses the wrapper/core boundary as a single int with no

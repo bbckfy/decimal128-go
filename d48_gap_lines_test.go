@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 package decimal128
 
 // D48 gap lines (D48GoWorkOrder.md Phase 3 / 4 gate; Swift TestD48GapLines,

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Core-layer residue helpers (D17): merge/inverse and the decade/divisor
 // classifications the finalize and arithmetic paths consume. Direction semantics
 // (what a residue means under a rounding mode) live in round.go; the residue
