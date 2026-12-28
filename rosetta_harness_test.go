@@ -344,9 +344,9 @@ func dispatch(c *rosettaCase) (outcome, string) {
 	case "d128_totalOrder":
 		return checkBinaryBoolCtx(c, func(x, y d128, _ *context) bool { return d128_isTotallyOrdered(x, y) })
 	case "comparetotal", "d128_compareTotal":
-		return checkCompareInt(c, d128_compareTotal)
+		return checkCompareInt(c, d128_cmpTotal)
 	case "comparetotmag", "d128_compareTotalMag":
-		return checkCompareInt(c, d128_compareTotalMag)
+		return checkCompareInt(c, d128_cmpTotalMag)
 	case "d128_nextUp_ctxnull", "nextplus":
 		return checkUnaryCtx(c, d128_nextUp_ctxnull)
 	case "d128_nextDown_ctxnull", "nextminus":
@@ -1113,9 +1113,9 @@ func checkCompareCtx(c *rosettaCase, signaling bool) (outcome, string) {
 	y := decodeOperand(c.operands[1])
 	var code int
 	if signaling {
-		code = d128_comparePartialSignaling_ctx(x, y, ctx)
+		code = d128_cmp754Signaling_ctx(x, y, ctx)
 	} else {
-		code = d128_comparePartial_ctx(x, y, ctx)
+		code = d128_cmp754Quiet_ctx(x, y, ctx)
 	}
 	var match bool
 	var got string

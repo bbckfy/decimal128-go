@@ -59,10 +59,10 @@ func d128SqrtBracket(t *testing.T, s string) {
 	plus := d128_nextUp_ctxnull(root, nil)
 	plusSquared := d128_multiply_rnd(plus, plus, const_ROUND_TOWARD_POSITIVE)
 	// "≤" is LT or EQ, i.e. compare code ≤ CMP754_EQ (excludes GT, UNORDERED).
-	if d128_comparePartial(minusSquared, radicand) > const_CMP754_EQ {
+	if d128_cmp754Quiet(minusSquared, radicand) > const_CMP754_EQ {
 		t.Errorf("sqrt too high for %s: root=%s", s, d128_format(root, const_FORMAT_AUTO))
 	}
-	if d128_comparePartial(radicand, plusSquared) > const_CMP754_EQ {
+	if d128_cmp754Quiet(radicand, plusSquared) > const_CMP754_EQ {
 		t.Errorf("sqrt too low for %s: root=%s", s, d128_format(root, const_FORMAT_AUTO))
 	}
 }

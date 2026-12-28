@@ -48,12 +48,12 @@ func minMaxImpl(x, y d128, op int) d128 {
 func minMaxNonNaN(x, y d128, op int) d128 {
 	var cmp int
 	if (op & magMask) != 0 {
-		cmp = compareNumericMagnitude(x, y)
+		cmp = cmpNumericMagnitude(x, y)
 	} else {
-		cmp = compareNumericSigned(x, y)
+		cmp = cmpNumericSigned(x, y)
 	}
 	if cmp == 0 {
-		cmp = d128_compareTotal(x, y)
+		cmp = d128_cmpTotal(x, y)
 	}
 	// cmp >= 0 means x >= y. For max we want x; for min we want y.
 	pickX := (cmp >= 0) == ((op & maxMask) != 0)
@@ -69,13 +69,13 @@ func minMaxNaN(x, y d128, op int) d128 {
 		// numeric variant: NaN treated as a missing operand.
 		if !d128_isNaN(x) {
 			if d128_isSignaling(y) {
-				signalInvalidCompare_quiet()
+				signalInvalidCmp754_quiet()
 			}
 			return x
 		}
 		if !d128_isNaN(y) {
 			if d128_isSignaling(x) {
-				signalInvalidCompare_quiet()
+				signalInvalidCmp754_quiet()
 			}
 			return y
 		}
@@ -100,7 +100,7 @@ func propagateNAN(x, y d128) d128 {
 
 // Signed numeric compare for min/max. Returns -1/0/1. Assumes no NaN.
 // Treats +0 == -0. Cohort differences yield 0.
-func compareNumericSigned(x, y d128) int {
+func cmpNumericSigned(x, y d128) int {
 	verify("", func() bool { return !d128_isNaN(x) && !d128_isNaN(y) })
 	if d128_bothFinite(x, y) {
 		if d128_isZero(x) && d128_isZero(y) {
@@ -155,7 +155,7 @@ func compareNumericSigned(x, y d128) int {
 }
 
 // Unsigned magnitude compare for min/max. Returns -1/0/1. Assumes no NaN.
-func compareNumericMagnitude(x, y d128) int {
+func cmpNumericMagnitude(x, y d128) int {
 	verify("", func() bool { return !d128_isNaN(x) && !d128_isNaN(y) })
 	if d128_isFiniteNonzero(x) && d128_isFiniteNonzero(y) {
 		return cmpMagFnzFnz(x, y)

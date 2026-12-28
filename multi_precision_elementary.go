@@ -494,8 +494,8 @@ func shiftWordsLeft(r, w []uint64, s uint) {
 	}
 }
 
-// compareMagnitudes is Go's mpCmpAbs.
-func compareMagnitudes(x, y multiWordFloat) int {
+// cmpMagnitudes is Go's mpCmpAbs.
+func cmpMagnitudes(x, y multiWordFloat) int {
 	switch {
 	case len(x.words) == 0 && len(y.words) == 0:
 		return 0
@@ -546,7 +546,7 @@ func addFloats(a *wordArena, n int, x, y multiWordFloat) multiWordFloat {
 		return normalizeInArena(a, n, x.words, x.binaryExponent, x.negative)
 	}
 	sub := x.negative != y.negative
-	if sub && compareMagnitudes(x, y) < 0 {
+	if sub && cmpMagnitudes(x, y) < 0 {
 		x, y = y, x
 	}
 	r := a.takeWords(n)
@@ -766,8 +766,8 @@ func powerOfTen128(k int) unsignedInt128 {
 	return unsignedInt128{lo: p10lo(k), hi: p10hi(k)}
 }
 
-// compareUnsigned128 is Go's cmpU.
-func compareUnsigned128(a, b unsignedInt128) int {
+// cmpUnsigned128 is Go's cmpUnsigned256.
+func cmpUnsigned128(a, b unsignedInt128) int {
 	if a.hi != b.hi {
 		if a.hi < b.hi {
 			return -1
@@ -843,7 +843,7 @@ func bitLengthUnsigned128(a unsignedInt128) int {
 // for zero.
 func decimalDigitCount128(a unsignedInt128) int {
 	d := (bitLengthUnsigned128(a) * 1233) >> 12
-	if d < 39 && compareUnsigned128(a, powerOfTen128(d)) >= 0 {
+	if d < 39 && cmpUnsigned128(a, powerOfTen128(d)) >= 0 {
 		d++
 	}
 	return d
@@ -1021,12 +1021,12 @@ func onePlusOperand(x unpackedDecimal) (unsignedInt128, int, bool) {
 			return c, e, false
 		}
 		v, fits := multiplyUnsigned128(c, powerOfTen128(e))
-		if !fits || compareUnsigned128(v, powerOfTen128(38)) >= 0 {
+		if !fits || cmpUnsigned128(v, powerOfTen128(38)) >= 0 {
 			return c, e, false
 		}
 		v = addUnsigned128(v, unsignedInt128{lo: 1})
 		v, n := stripTrailingZeros128(v)
-		return v, n, compareUnsigned128(v, powerOfTen128(38)) < 0
+		return v, n, cmpUnsigned128(v, powerOfTen128(38)) < 0
 	}
 	if -e > 37 {
 		return c, e, false
@@ -1319,7 +1319,7 @@ func multiplyWordsTo128(a, b uint64) unsignedInt128 {
 func naturalLog(a *wordArena, n int, c unsignedInt128, e int) multiWordFloat {
 	d := decimalDigitCount128(c) - 1
 	p := powerOfTen128(d)
-	if compareUnsigned128(c, addUnsigned128(p, addUnsigned128(p, p))) >= 0 {
+	if cmpUnsigned128(c, addUnsigned128(p, addUnsigned128(p, p))) >= 0 {
 		d++
 	}
 	p = powerOfTen128(d)
@@ -1327,9 +1327,9 @@ func naturalLog(a *wordArena, n int, c unsignedInt128, e int) multiWordFloat {
 	m0 := a.currentMark()
 	tc := floatFromUnsigned128(a, 1, c.hi, c.lo).words[0]
 	tp := floatFromUnsigned128(a, 1, p.hi, p.lo).words[0]
-	if compareUnsigned128(multiplyWordsTo128(tc, 70), multiplyWordsTo128(tp, 99)) >= 0 {
+	if cmpUnsigned128(multiplyWordsTo128(tc, 70), multiplyWordsTo128(tp, 99)) >= 0 {
 		b++
-	} else if compareUnsigned128(multiplyWordsTo128(tc, 99), multiplyWordsTo128(tp, 70)) < 0 {
+	} else if cmpUnsigned128(multiplyWordsTo128(tc, 99), multiplyWordsTo128(tp, 70)) < 0 {
 		b--
 	}
 	num, den := floatFromUnsigned128(a, n, c.hi, c.lo), floatFromUnsigned128(a, n, p.hi, p.lo)
@@ -1496,9 +1496,9 @@ func leadingDecimalDigits(a *wordArena, n int, v multiWordFloat, k int) (c unsig
 		a.releaseToMark(m)
 		c = unsignedInt128{lo, hi}
 		switch {
-		case !fits || compareUnsigned128(c, powerOfTen128(k)) >= 0:
+		case !fits || cmpUnsigned128(c, powerOfTen128(k)) >= 0:
 			q++
-		case compareUnsigned128(c, powerOfTen128(k-1)) < 0:
+		case cmpUnsigned128(c, powerOfTen128(k-1)) < 0:
 			q--
 		default:
 			return c, q, !near
@@ -1899,12 +1899,12 @@ func rootUnsigned128(a unsignedInt128, n uint) (unsignedInt128, bool) {
 		} else {
 			t.lo |= 1 << uint(b)
 		}
-		if p, ok := powerUnsigned128(t, n); ok && compareUnsigned128(p, a) <= 0 {
+		if p, ok := powerUnsigned128(t, n); ok && cmpUnsigned128(p, a) <= 0 {
 			u = t
 		}
 	}
 	p, ok := powerUnsigned128(u, n)
-	return u, ok && compareUnsigned128(p, a) == 0
+	return u, ok && cmpUnsigned128(p, a) == 0
 }
 
 // divideUnsigned128ByPowerOfTen (Go's divPow10U) returns a / 10^k truncated, for k in
@@ -2009,7 +2009,7 @@ func powerOfTwoExponent(c unsignedInt128, e int) (int, bool) {
 	}
 	if e < 0 && -e <= 55 { // 2^e = 5^-e * 10^e
 		p, ok := powerUnsigned128(unsignedInt128{lo: 5}, uint(-e))
-		if ok && compareUnsigned128(p, c) == 0 {
+		if ok && cmpUnsigned128(p, c) == 0 {
 			return e, true
 		}
 	}
@@ -2056,7 +2056,7 @@ func multiPrecisionLogOnePlus128(x unpackedDecimal, base int) unroundedResult {
 				k = int64(bitLengthUnsigned128(b) - 1)
 			case eb < 0 && -eb <= 55:
 				p, ok := powerUnsigned128(unsignedInt128{lo: 5}, uint(-eb))
-				exact = ok && compareUnsigned128(p, b) == 0 // 5^-eb * 10^eb = 2^eb
+				exact = ok && cmpUnsigned128(p, b) == 0 // 5^-eb * 10^eb = 2^eb
 				k = int64(eb)
 			}
 			if exact {

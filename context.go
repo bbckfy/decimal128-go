@@ -160,7 +160,7 @@ func signalInexactOverflow_quiet(dec d128) d128 { return dec }
 
 func signalInexactUnderflow_quiet(dec d128) d128 { return dec }
 
-func signalInvalidCompare_quiet() {}
+func signalInvalidCmp754_quiet() {}
 
 func signalSNanOperandFound_quiet(theNaN d128) d128 {
 	verify("", func() bool { return d128_isNaN(theNaN) })

@@ -61,7 +61,7 @@ func comparisonFromCode(code comparison754) Comparison {
 // additionally raises `FlagInvalidOperation` -- use `Context.ComparePartial` to
 // capture that flag.
 func (d Decimal128) ComparePartial(other Decimal128) Comparison {
-	return comparisonFromCode(d128_comparePartial(d.core, other.core))
+	return comparisonFromCode(d128_cmp754Quiet(d.core, other.core))
 }
 
 // --- total-order comparison (never unordered) ---
@@ -170,14 +170,14 @@ func (d Decimal128) LessUnordered(other Decimal128) bool {
 // raised flag (InvalidOperation on a signaling-NaN operand) into this context.
 // NaN operands yield CmpUnordered.
 func (c *Context) ComparePartial(a, b Decimal128) Comparison {
-	return comparisonFromCode(d128_comparePartial_ctx(a.core, b.core, c.core))
+	return comparisonFromCode(d128_cmp754Quiet_ctx(a.core, b.core, c.core))
 }
 
 // ComparePartialSignaling returns the signaling IEEE 754 comparison of `a` to
 // `b`: *any* NaN operand (quiet or signaling) raises `FlagInvalidOperation`
 // into this context. Returns `CmpUnordered` for NaN.
 func (c *Context) ComparePartialSignaling(a, b Decimal128) Comparison {
-	return comparisonFromCode(d128_comparePartialSignaling_ctx(a.core, b.core, c.core))
+	return comparisonFromCode(d128_cmp754Signaling_ctx(a.core, b.core, c.core))
 }
 
 // --- signaling boolean comparisons (raise invalidOperation on any NaN) ---

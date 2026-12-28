@@ -9,16 +9,16 @@ package decimal128
 
 // d128_isTotallyOrdered returns `true` iff `x` totalOrders before-or-equal-to `other`.
 func d128_isTotallyOrdered(x, other d128) bool {
-	return d128_compareTotal(x, other) <= 0
+	return d128_cmpTotal(x, other) <= 0
 }
 
 // d128_isTotallyOrderedMag returns `true` iff `|x|` totalOrders before-or-equal-to `|other|`.
 func d128_isTotallyOrderedMag(x, other d128) bool {
-	return d128_compareTotalMag(x, other) <= 0
+	return d128_cmpTotalMag(x, other) <= 0
 }
 
 // Internal: returns negative / 0 / positive, like memcmp.
-func d128_compareTotal(x, y d128) int {
+func d128_cmpTotal(x, y d128) int {
 	xSignMask := d128_signMask(x) // 0 or -1
 	ySignMask := d128_signMask(y)
 	if xSignMask != ySignMask {
@@ -26,22 +26,22 @@ func d128_compareTotal(x, y d128) int {
 		// x non-negative, y negative -> y first (+1)
 		return (xSignMask << 1) + 1
 	}
-	cmpMag := d128_compareTotalMag(x, y)
+	cmpMag := d128_cmpTotalMag(x, y)
 	return negateForSign(cmpMag, xSignMask)
 }
 
-func d128_compareTotalMag(x, y d128) int {
+func d128_cmpTotalMag(x, y d128) int {
 	xNaN := d128_isNaN(x)
 	yNaN := d128_isNaN(y)
 	if !xNaN && !yNaN {
-		return compareTotalMagNonNaN(x, y)
+		return cmpTotalMagNotNaN(x, y)
 	}
-	return compareTotalMagNaN(x, y, xNaN, yNaN)
+	return cmpTotalMagNaN(x, y, xNaN, yNaN)
 }
 
-func compareTotalMagNonNaN(x, y d128) int {
+func cmpTotalMagNotNaN(x, y d128) int {
 	if d128_isFiniteNonzero(x) && d128_isFiniteNonzero(y) {
-		return compareTotalMagFnzFnz(x, y)
+		return cmpTotalMagFnzFnz(x, y)
 	}
 	// INF beats everything else in magnitude.
 	if d128_isInfinite(x) {
@@ -63,7 +63,7 @@ func compareTotalMagNonNaN(x, y d128) int {
 	return cmpInt(d128_qExp(x), d128_qExp(y))
 }
 
-func compareTotalMagFnzFnz(x, y d128) int {
+func cmpTotalMagFnzFnz(x, y d128) int {
 	cmpMag := cmpMagFnzFnz(x, y)
 	cmpExp := cmpInt(d128_qExp(x), d128_qExp(y))
 	// If magnitudes are equal (same cohort), tie-break on exponent.
@@ -72,7 +72,7 @@ func compareTotalMagFnzFnz(x, y d128) int {
 	return cmpMag | (cmpExp & cmpMagIsZeroMask)
 }
 
-func compareTotalMagNaN(x, y d128, xNaN, yNaN bool) int {
+func cmpTotalMagNaN(x, y d128, xNaN, yNaN bool) int {
 	verify("", func() bool { return xNaN || yNaN })
 	if !xNaN {
 		return -1 // non-NaN < NaN in magnitude
