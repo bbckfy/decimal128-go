@@ -39,15 +39,15 @@ func TestBid64DecodeDecodeAllCases(t *testing.T) {
 		if !d128_bitwiseEQ(decoded, e) {
 			t.Errorf("bid64 decode mismatch for %s", tc.name)
 		}
-		if d128_isNAN(decoded) != d128_isNAN(e) || d128_isSNAN(decoded) != d128_isSNAN(e) ||
-			d128_isINF(decoded) != d128_isINF(e) || d128_isZER(decoded) != d128_isZER(e) ||
+		if d128_isNaN(decoded) != d128_isNaN(e) || d128_isSignaling(decoded) != d128_isSignaling(e) ||
+			d128_isInfinite(decoded) != d128_isInfinite(e) || d128_isZero(decoded) != d128_isZero(e) ||
 			d128_signFlag(decoded) != d128_signFlag(e) {
 			t.Errorf("classification mismatch for %s", tc.name)
 		}
-		if d128_isFNZ(e) && d128_qExp(decoded) != d128_qExp(e) {
+		if d128_isFiniteNonzero(e) && d128_qExp(decoded) != d128_qExp(e) {
 			t.Errorf("qExp %s", tc.name)
 		}
-		if d128_isNAN(e) && d128_nanPayload(decoded) != d128_nanPayload(e) {
+		if d128_isNaN(e) && d128_nanPayload(decoded) != d128_nanPayload(e) {
 			t.Errorf("payload %s", tc.name)
 		}
 	}

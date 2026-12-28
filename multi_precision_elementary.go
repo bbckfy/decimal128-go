@@ -2318,7 +2318,7 @@ func multiPrecisionPow128(x, y unpackedDecimal) unroundedResult {
 // unpackedFromD128 returns the finite or infinite x unpacked.
 func unpackedFromD128(x d128) unpackedDecimal {
 	d := unpackedDecimal{negative: d128_signFlag(x)}
-	if d128_isINF(x) {
+	if d128_isInfinite(x) {
 		d.kind = unpackedInfinity
 		return d
 	}

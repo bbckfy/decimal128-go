@@ -27,7 +27,7 @@ func d128_fma_rnd_ctxnull(x, y, a d128, rounding round, ctxnull *context) d128 {
 	// Inf/NaN times a low-exponent zero through (CairoVectorsWorkOrder.md §3.2).
 	if (prod.dw3|prod.dw2) == 0 && ushr_64_64(prod.dw1, 48) == 0 &&
 		prodQExp >= -6176 && prodQExp <= 6111 &&
-		d128_isFIN(x) && d128_isFIN(y) && d128_isFIN(a) {
+		d128_isFinite(x) && d128_isFinite(y) && d128_isFinite(a) {
 		lo := prod.lo()
 		product := d128Pack(prodSignFlag, prodQExp, lo.dw0, lo.dw1)
 		return d128_add_rnd_ctxnull(product, a, rounding, ctxnull)
@@ -57,7 +57,7 @@ func d128_fma_rnd_ctxnull(x, y, a d128, rounding round, ctxnull *context) d128 {
 func d128_fma_tte(x, y, a d128) d128 {
 	xl, xh, yl, yh := uint64(x.ubdLo64), uint64(d128_hi49(x)), uint64(y.ubdLo64), uint64(d128_hi49(y))
 	al, ah := uint64(a.ubdLo64), uint64(d128_hi49(a))
-	if !d128_bothFinite(x, y) || !d128_isFIN(a) || xl|xh == 0 || yl|yh == 0 || al|ah == 0 {
+	if !d128_bothFinite(x, y) || !d128_isFinite(a) || xl|xh == 0 || yl|yh == 0 || al|ah == 0 {
 		return d128_fma_rnd_ctxnull(x, y, a, const_ROUND_TIES_TO_EVEN, nil)
 	}
 	// The product, four words.
@@ -232,14 +232,14 @@ func d128_fma_ctx(x, y, a d128, ctx *context) d128 {
 }
 
 func fmaSlow_rnd_ctxnull(x, y, a d128, prodHi, prodLo u128, rounding round, ctxnull *context) d128 {
-	if d128_isNAN(x) || d128_isNAN(y) || d128_isNAN(a) {
+	if d128_isNaN(x) || d128_isNaN(y) || d128_isNaN(a) {
 		return fmaNanOperand_ctxnull(x, y, a, ctxnull)
 	}
-	if d128_isINF(a) {
-		if (d128_isZER(x) && d128_isINF(y)) || (d128_isINF(x) && d128_isZER(y)) {
+	if d128_isInfinite(a) {
+		if (d128_isZero(x) && d128_isInfinite(y)) || (d128_isInfinite(x) && d128_isZero(y)) {
 			return ctxSignalInvalidOperation_ctxnull(ctxnull, causeMulZeroByInfinity, const_D128_QNAN0)
 		}
-		if d128_isINF(x) || d128_isINF(y) {
+		if d128_isInfinite(x) || d128_isInfinite(y) {
 			prodSign := d128_signFlag(x) != d128_signFlag(y)
 			if prodSign != d128_signFlag(a) {
 				return ctxSignalInvalidOperation_ctxnull(ctxnull, causeMagnitudeSubtractionOfInfinities, const_D128_QNAN0)
@@ -247,20 +247,20 @@ func fmaSlow_rnd_ctxnull(x, y, a d128, prodHi, prodLo u128, rounding round, ctxn
 		}
 		return a
 	}
-	if (d128_isZER(x) && d128_isINF(y)) || (d128_isINF(x) && d128_isZER(y)) {
+	if (d128_isZero(x) && d128_isInfinite(y)) || (d128_isInfinite(x) && d128_isZero(y)) {
 		return ctxSignalInvalidOperation_ctxnull(ctxnull, causeMulZeroByInfinity, const_D128_QNAN0)
 	}
-	if d128_isZER(x) || d128_isZER(y) {
+	if d128_isZero(x) || d128_isZero(y) {
 		return fmaZeroProd_ctxnull(x, y, a, rounding, ctxnull)
 	}
-	if d128_isINF(x) || d128_isINF(y) {
+	if d128_isInfinite(x) || d128_isInfinite(y) {
 		prodSign := d128_signFlag(x) != d128_signFlag(y)
 		return fmaInfProdCtx(prodSign, a)
 	}
 
 	prodSign := d128_signFlag(x) != d128_signFlag(y)
 	prodQ := d128_qExp(x) + d128_qExp(y)
-	if d128_isZER(a) {
+	if d128_isZero(a) {
 		return fmaFnzFnzZer_ctxnull(prodSign, prodQ, prodHi, prodLo, a, rounding, ctxnull)
 	}
 
@@ -279,20 +279,20 @@ func fmaSlow_rnd_ctxnull(x, y, a d128, prodHi, prodLo u128, rounding round, ctxn
 // raised if the product would have been 0*INF, even when a NaN is being
 // propagated.
 func fmaNanOperand_ctxnull(x, y, a d128, ctxnull *context) d128 {
-	hasSNAN := d128_isSNAN(x) || d128_isSNAN(y) || d128_isSNAN(a)
+	hasSNAN := d128_isSignaling(x) || d128_isSignaling(y) || d128_isSignaling(a)
 	var pickedNaN d128
 	if hasSNAN {
-		if d128_isSNAN(x) {
+		if d128_isSignaling(x) {
 			pickedNaN = x
-		} else if d128_isSNAN(y) {
+		} else if d128_isSignaling(y) {
 			pickedNaN = y
 		} else {
 			pickedNaN = a
 		}
 	} else {
-		if d128_isNAN(x) {
+		if d128_isNaN(x) {
 			pickedNaN = x
-		} else if d128_isNAN(y) {
+		} else if d128_isNaN(y) {
 			pickedNaN = y
 		} else {
 			pickedNaN = a
@@ -302,9 +302,9 @@ func fmaNanOperand_ctxnull(x, y, a d128, ctxnull *context) d128 {
 	if hasSNAN {
 		return ctxSignalInvalidOperation_ctxnull(ctxnull, causeSnanOperand, quieted)
 	}
-	aIsTheOnlyNaN := !d128_isNAN(x) && !d128_isNAN(y) && d128_isNAN(a)
+	aIsTheOnlyNaN := !d128_isNaN(x) && !d128_isNaN(y) && d128_isNaN(a)
 	if aIsTheOnlyNaN {
-		if (d128_isZER(x) && d128_isINF(y)) || (d128_isINF(x) && d128_isZER(y)) {
+		if (d128_isZero(x) && d128_isInfinite(y)) || (d128_isInfinite(x) && d128_isZero(y)) {
 			return ctxSignalInvalidOperation_ctxnull(ctxnull, causeMulZeroByInfinity, quieted)
 		}
 	}
@@ -316,7 +316,7 @@ func fmaNanOperand_ctxnull(x, y, a d128, ctxnull *context) d128 {
 func fmaZeroProd_ctxnull(x, y, a d128, rounding round, ctxnull *context) d128 {
 	prodSign := d128_signFlag(x) != d128_signFlag(y)
 	prodQ := d128_qExp(x) + d128_qExp(y)
-	if d128_isZER(a) {
+	if d128_isZero(a) {
 		var fmaSign bool
 		if prodSign == d128_signFlag(a) {
 			fmaSign = prodSign
@@ -334,7 +334,7 @@ func fmaZeroProd_ctxnull(x, y, a d128, rounding round, ctxnull *context) d128 {
 // Product is infinite. a is FIN. The product dominates; result is the
 // signed infinity.
 func fmaInfProdCtx(infSign bool, a d128) d128 {
-	verify("", func() bool { return !d128_isNAN(a) && d128_isFIN(a) })
+	verify("", func() bool { return !d128_isNaN(a) && d128_isFinite(a) })
 	return d128_infinity(infSign)
 }
 
@@ -343,7 +343,7 @@ func fmaInfProdCtx(infSign bool, a d128) d128 {
 func fmaFnzFnzZer_ctxnull(prodSign bool, prodQ int, prodHi, prodLo u128, a d128, rounding round, ctxnull *context) d128 {
 	prodU256 := u256FromHiLo(prodHi, prodLo)
 	productD128 := finalize_256_ctxnull(prodSign, prodQ, prodU256, const_RESIDUE_EXACT, rounding, ctxnull)
-	if d128_isFIN(productD128) && !d128_isZER(productD128) {
+	if d128_isFinite(productD128) && !d128_isZero(productD128) {
 		return preferMinimumQExp_exact(productD128, d128_qExp(a))
 	}
 	return productD128

@@ -43,7 +43,7 @@ func d128_parse_ctxnull(s string, ctxnull *context) (d128, bool) {
 	if r.status == psSuccess {
 		return r.value, true
 	}
-	verify("", func() bool { return d128_isNAN(r.value) })
+	verify("", func() bool { return d128_isNaN(r.value) })
 	ctxSignalInvalidOperation_ctxnull(ctxnull, causeParseMalformed, const_D128_QNAN0)
 	return const_D128_QNAN0, false
 }

@@ -31,8 +31,8 @@ func d128_compareTotal(x, y d128) int {
 }
 
 func d128_compareTotalMag(x, y d128) int {
-	xNaN := d128_isNAN(x)
-	yNaN := d128_isNAN(y)
+	xNaN := d128_isNaN(x)
+	yNaN := d128_isNaN(y)
 	if !xNaN && !yNaN {
 		return compareTotalMagNonNaN(x, y)
 	}
@@ -40,26 +40,26 @@ func d128_compareTotalMag(x, y d128) int {
 }
 
 func compareTotalMagNonNaN(x, y d128) int {
-	if d128_isFNZ(x) && d128_isFNZ(y) {
+	if d128_isFiniteNonzero(x) && d128_isFiniteNonzero(y) {
 		return compareTotalMagFnzFnz(x, y)
 	}
 	// INF beats everything else in magnitude.
-	if d128_isINF(x) {
-		return int(boolToInt64(!d128_isINF(y)))
+	if d128_isInfinite(x) {
+		return int(boolToInt64(!d128_isInfinite(y)))
 	}
-	if d128_isINF(y) {
+	if d128_isInfinite(y) {
 		return -1
 	}
 	// No INF, no NaN. Remaining: FNZ vs ZER, ZER vs FNZ, ZER vs ZER.
 	// FNZ has greater magnitude than ZER.
-	if d128_isFNZ(x) {
+	if d128_isFiniteNonzero(x) {
 		return 1
 	}
-	if d128_isFNZ(y) {
+	if d128_isFiniteNonzero(y) {
 		return -1
 	}
 	// both ZER (possibly distinct cohorts)
-	verify("", func() bool { return d128_isZER(x) && d128_isZER(y) })
+	verify("", func() bool { return d128_isZero(x) && d128_isZero(y) })
 	return cmpInt(d128_qExp(x), d128_qExp(y))
 }
 
@@ -81,8 +81,8 @@ func compareTotalMagNaN(x, y d128, xNaN, yNaN bool) int {
 		return 1
 	}
 	// Both NaN. sNaN sorts after qNaN in the positive half (larger magnitude).
-	xSNAN := d128_isSNAN(x)
-	ySNAN := d128_isSNAN(y)
+	xSNAN := d128_isSignaling(x)
+	ySNAN := d128_isSignaling(y)
 	if xSNAN != ySNAN {
 		if xSNAN {
 			return -1

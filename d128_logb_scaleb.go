@@ -21,13 +21,13 @@ import "math"
 // | qNaN            | NaN (propagates, no flag)                 |
 // | sNaN            | NaN, signals `invalidOperation`           |
 func d128_logB_ctxnull(x d128, ctxnull *context) d128 {
-	if d128_isZER(x) {
+	if d128_isZero(x) {
 		return ctxSignalDivByZero_ctxnull(ctxnull, true)
 	}
-	if d128_isFNZ(x) {
+	if d128_isFiniteNonzero(x) {
 		return d128_fromInt64(d128_sciExp(x))
 	}
-	if d128_isINF(x) {
+	if d128_isInfinite(x) {
 		return const_D128_POS_INFINITY
 	}
 	// NaN: qNaN propagates, sNaN signals invalid_operation.
@@ -59,7 +59,7 @@ func d128_fromInt64QExp_ctxnull(n int64, qExp int, ctxnull *context) d128 {
 //
 // Infinities pass through unchanged; sNaNs signal `invalid_operation`.
 func d128_scaleB_ctxnull(x d128, pow10Delta int, ctxnull *context) d128 {
-	if d128_isFIN(x) {
+	if d128_isFinite(x) {
 		pow10DeltaCapped := max(min(pow10Delta, 100_000), -100_000)
 		qNew := d128_qExp(x) + pow10DeltaCapped
 		rounding := const_ROUND_TIES_TO_EVEN
@@ -75,7 +75,7 @@ func d128_scaleB_ctxnull(x d128, pow10Delta int, ctxnull *context) d128 {
 		}
 		return finalize_128_ctxnull(d128_signFlag(x), qNew, d128_u128(x), const_RESIDUE_EXACT, rounding, ctxnull)
 	}
-	if d128_isINF(x) {
+	if d128_isInfinite(x) {
 		return x
 	}
 	return ctxNanOperand1_ctxnull(ctxnull, x)
@@ -89,19 +89,19 @@ func d128_scaleB_ctxnull(x d128, pow10Delta int, ctxnull *context) d128 {
 // equal. For non-finite values: two infinities share a quantum; a NaN
 // shares a quantum only with another NaN.
 func d128_isSameQuantum(x, other d128) bool {
-	if d128_isFIN(x) {
-		return d128_isFIN(other) && d128_qExp(x) == d128_qExp(other)
+	if d128_isFinite(x) {
+		return d128_isFinite(other) && d128_qExp(x) == d128_qExp(other)
 	}
-	if d128_isINF(x) {
-		return d128_isINF(other)
+	if d128_isInfinite(x) {
+		return d128_isInfinite(other)
 	}
-	return d128_isNAN(other)
+	return d128_isNaN(other)
 }
 
 // The quantum (encoded exponent) of a finite x. A non-finite x signals
 // invalidOperation and returns the minimum integer as a sentinel.
 func d128_quantumInt_ctxnull(x d128, ctxnull *context) int {
-	if d128_isFIN(x) {
+	if d128_isFinite(x) {
 		return d128_qExp(x)
 	}
 	_ = ctxSignalInvalidOperation_ctxnull(ctxnull, causeQuantumOfNonFinite, x)
@@ -227,11 +227,11 @@ func d128_quantize_general_ctxnull(x, y d128, rounding round, ctxnull *context) 
 		t := d128_quantize_rnd_ctxnull(x, y, const_ROUND_TOWARD_ZERO, tz)
 		return round05Up_finish_ctxnull(t, tz.flags, ctxnull)
 	}
-	if d128_isNAN(x) || d128_isNAN(y) {
+	if d128_isNaN(x) || d128_isNaN(y) {
 		return ctxNanOperand2_ctxnull(ctxnull, x, y)
 	}
-	xInf := d128_isINF(x)
-	yInf := d128_isINF(y)
+	xInf := d128_isInfinite(x)
+	yInf := d128_isInfinite(y)
 	if xInf || yInf {
 		if xInf && yInf {
 			return d128_infinity(d128_signFlag(x))

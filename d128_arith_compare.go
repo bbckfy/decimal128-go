@@ -18,7 +18,7 @@ func comparePartialQuiet754(x, y d128) comparison754 {
 	if d128_bothFinite(x, y) {
 		return compareFinFin(x, y)
 	}
-	if d128_isNAN(x) || d128_isNAN(y) {
+	if d128_isNaN(x) || d128_isNaN(y) {
 		return const_CMP754_UNORDERED
 	}
 	return compareNonFinite(x, y)
@@ -30,7 +30,7 @@ func comparePartialSignaling754(x, y d128) comparison754 {
 	if d128_bothFinite(x, y) {
 		return compareFinFin(x, y)
 	}
-	if d128_isNAN(x) || d128_isNAN(y) {
+	if d128_isNaN(x) || d128_isNaN(y) {
 		signalInvalidCompare_quiet()
 		return const_CMP754_UNORDERED
 	}
@@ -125,7 +125,7 @@ func comparePartial754Slow(x, y d128) comparison754 {
 	if d128_bothFinite(x, y) {
 		return compareFinFin(x, y)
 	}
-	if d128_isNAN(x) || d128_isNAN(y) {
+	if d128_isNaN(x) || d128_isNaN(y) {
 		return const_CMP754_UNORDERED
 	}
 	return compareNonFinite(x, y)
@@ -159,7 +159,7 @@ func d128_comparePartialSignaling(x, y d128) int {
 // Magnitude compare of two finite-nonzero values: -1 / 0 / +1. Shared with the
 // add and subtract cores.
 func cmpMagFnzFnz(x, y d128) int {
-	verify("", func() bool { return d128_isFNZ(x) && d128_isFNZ(y) })
+	verify("", func() bool { return d128_isFiniteNonzero(x) && d128_isFiniteNonzero(y) })
 	qDelta := d128_qExp(x) - d128_qExp(y)
 	if qDelta >= 34 {
 		return 1
@@ -308,8 +308,8 @@ func d128_isLessUnorderedSignaling(x, y d128) bool {
 
 func compareFinFin(x, y d128) comparison754 {
 	verify("", func() bool { return d128_bothFinite(x, y) })
-	if d128_isZER(x) {
-		if d128_isZER(y) {
+	if d128_isZero(x) {
+		if d128_isZero(y) {
 			return const_CMP754_EQ
 		}
 		if d128_signFlag(y) {
@@ -317,7 +317,7 @@ func compareFinFin(x, y d128) comparison754 {
 		}
 		return const_CMP754_LT
 	}
-	if d128_isZER(y) {
+	if d128_isZero(y) {
 		if d128_signFlag(x) {
 			return const_CMP754_LT
 		}
@@ -342,9 +342,9 @@ func compareFinFin(x, y d128) comparison754 {
 }
 
 func compareNonFinite(x, y d128) comparison754 {
-	verify("", func() bool { return !d128_isNAN(x) && !d128_isNAN(y) })
-	verify("", func() bool { return d128_isINF(x) || d128_isINF(y) })
-	if d128_isINF(x) && d128_isINF(y) {
+	verify("", func() bool { return !d128_isNaN(x) && !d128_isNaN(y) })
+	verify("", func() bool { return d128_isInfinite(x) || d128_isInfinite(y) })
+	if d128_isInfinite(x) && d128_isInfinite(y) {
 		if d128_signFlag(x) == d128_signFlag(y) {
 			return const_CMP754_EQ
 		}
@@ -353,7 +353,7 @@ func compareNonFinite(x, y d128) comparison754 {
 		}
 		return const_CMP754_GT
 	}
-	if d128_isINF(x) {
+	if d128_isInfinite(x) {
 		if d128_signFlag(x) {
 			return const_CMP754_LT
 		}
@@ -371,8 +371,8 @@ func comparePartialQuiet754_ctx(x, y d128, ctx *context) comparison754 {
 	if d128_bothFinite(x, y) {
 		return compareFinFin(x, y)
 	}
-	if d128_isNAN(x) || d128_isNAN(y) {
-		if d128_isSNAN(x) || d128_isSNAN(y) {
+	if d128_isNaN(x) || d128_isNaN(y) {
+		if d128_isSignaling(x) || d128_isSignaling(y) {
 			ctxSignalInvalidOperation_ctxnull(ctx, causeSnanOperand, const_D128_QNAN0)
 		}
 		return const_CMP754_UNORDERED
@@ -384,9 +384,9 @@ func comparePartialSignaling754_ctx(x, y d128, ctx *context) comparison754 {
 	if d128_bothFinite(x, y) {
 		return compareFinFin(x, y)
 	}
-	if d128_isNAN(x) || d128_isNAN(y) {
+	if d128_isNaN(x) || d128_isNaN(y) {
 		cause := causeNanOperand
-		if d128_isSNAN(x) || d128_isSNAN(y) {
+		if d128_isSignaling(x) || d128_isSignaling(y) {
 			cause = causeSnanOperand
 		}
 		ctxSignalInvalidOperation_ctxnull(ctx, cause, const_D128_QNAN0)

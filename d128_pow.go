@@ -44,17 +44,17 @@ func d128_pow_rnd_ctxnull(x, y d128, rounding round, ctxnull *context) d128 {
 	}
 
 	// NaN operands (y is not an exact integer here).
-	if d128_isNAN(x) || d128_isNAN(y) {
+	if d128_isNaN(x) || d128_isNaN(y) {
 		// pow(1, qNaN) = 1 with no exception (§9.2).
-		if d128_isFNZ(x) && !d128_signFlag(x) && d128_isQNAN(y) && cmpMagFnzFnz(x, const_D128_POW_ONE) == 0 {
+		if d128_isFiniteNonzero(x) && !d128_signFlag(x) && d128_isQuietNaN(y) && cmpMagFnzFnz(x, const_D128_POW_ONE) == 0 {
 			return d128_fromInt64(1)
 		}
 		return ctxNanOperand2_ctxnull(ctxnull, x, y)
 	}
 
 	// x, y finite or infinite; y is non-integer (y may be ∞).
-	if d128_isZER(x) {
-		if d128_isINF(y) {
+	if d128_isZero(x) {
+		if d128_isInfinite(y) {
 			// pow(±0, ±∞): y > 0 → +0, y < 0 → +∞ (no divideByZero, per §9.2).
 			if d128_signFlag(y) {
 				return const_D128_POS_INFINITY
@@ -63,14 +63,14 @@ func d128_pow_rnd_ctxnull(x, y d128, rounding round, ctxnull *context) d128 {
 		}
 		return powZerFnz(y, ctxnull)
 	}
-	if d128_isINF(x) {
-		if d128_isINF(y) {
+	if d128_isInfinite(x) {
+		if d128_isInfinite(y) {
 			return powFnzInf(x, y)
 		}
 		return powInfFnz(y)
 	}
 	// x finite non-zero.
-	if d128_isINF(y) {
+	if d128_isInfinite(y) {
 		return powFnzInf(x, y)
 	}
 	return powFnzFnz(x, y, rounding, ctxnull)
@@ -81,18 +81,18 @@ func d128_pow_rnd_ctxnull(x, y d128, rounding round, ctxnull *context) d128 {
 // cohorts. A finite non-zero |x| != 1 is computed in multiple precision, as Go's
 // math/decimal does: by pown for |y| < 2^62, else as e^(y ln |x|).
 func powHugeIntegerY(x, y d128, rounding round, ctxnull *context) d128 {
-	if d128_isNAN(x) {
+	if d128_isNaN(x) {
 		return ctxNanOperand2_ctxnull(ctxnull, x, y)
 	}
 	neg := d128_signFlag(x) && d128_isOddIntegral(y)
 	yNeg := d128_signFlag(y)
-	if d128_isZER(x) {
+	if d128_isZero(x) {
 		if yNeg {
 			return ctxSignalDivByZero_ctxnull(ctxnull, neg) // ±∞, divideByZero
 		}
 		return d128_zero(neg, d128_qExp(x)*9999) // pownZER's cohort (clamped)
 	}
-	if d128_isINF(x) {
+	if d128_isInfinite(x) {
 		if yNeg {
 			return d128_zero(neg, 0)
 		}
@@ -130,10 +130,10 @@ func powInfFnz(y d128) d128 {
 
 // pow(x, +/-inf), x finite non-zero or +/-inf.
 func powFnzInf(x, y d128) d128 {
-	if d128_isFNZ(x) && cmpMagFnzFnz(x, const_D128_POW_ONE) == 0 {
+	if d128_isFiniteNonzero(x) && cmpMagFnzFnz(x, const_D128_POW_ONE) == 0 {
 		return d128_fromInt64(1) // pow(±1, ±∞) = 1
 	}
-	xLessThanOne := d128_isFNZ(x) && d128_sciExp(x) < 0
+	xLessThanOne := d128_isFiniteNonzero(x) && d128_sciExp(x) < 0
 	yNeg := d128_signFlag(y)
 	if xLessThanOne != yNeg {
 		return d128_zero(false, 0)
@@ -162,10 +162,10 @@ func powFnzFnz(x, y d128, rounding round, ctxnull *context) d128 {
 
 // True iff x is an exact integer (a finite value with no fractional part).
 func d128_isExactIntegral(x d128) bool {
-	if !d128_isFIN(x) {
+	if !d128_isFinite(x) {
 		return false
 	}
-	if d128_isZER(x) {
+	if d128_isZero(x) {
 		return true
 	}
 	q := d128_qExp(x)

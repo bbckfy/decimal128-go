@@ -19,8 +19,8 @@ func d128_sqrt_rnd_ctxnull(x d128, rounding round, ctxnull *context) d128 {
 		t := d128_sqrt_rnd_ctxnull(x, const_ROUND_TOWARD_ZERO, tz)
 		return round05Up_finish_ctxnull(t, tz.flags, ctxnull)
 	}
-	if d128_isFIN(x) {
-		if d128_isZER(x) {
+	if d128_isFinite(x) {
+		if d128_isZero(x) {
 			// §6.3: squareRoot(±0) = ±0, sign preserved; qExp = floor(Q/2).
 			return d128_zero(d128_signFlag(x), d128_qExp(x)>>1)
 		}
@@ -29,10 +29,10 @@ func d128_sqrt_rnd_ctxnull(x d128, rounding round, ctxnull *context) d128 {
 		}
 		return sqrtMagnitudeFnz_ctxnull(x, rounding, ctxnull)
 	}
-	if d128_isNAN(x) {
+	if d128_isNaN(x) {
 		return ctxNanOperand1_ctxnull(ctxnull, x)
 	}
-	verify("", func() bool { return d128_isINF(x) })
+	verify("", func() bool { return d128_isInfinite(x) })
 	if d128_signFlag(x) {
 		return ctxSignalInvalidOperation_ctxnull(ctxnull, causeSquareRootOfNegInfinity, const_D128_QNAN0)
 	}

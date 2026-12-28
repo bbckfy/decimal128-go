@@ -110,9 +110,9 @@ func ctxSignalInvalidOperation_ctxnull(ctxnull *context, cause invalidCause, res
 // The operand must be a NaN; callers pass one only when an operand was
 // signaling.
 func ctxSignalSNanOperandFound_ctxnull(ctxnull *context, nan d128) d128 {
-	verify("", func() bool { return d128_isNAN(nan) })
+	verify("", func() bool { return d128_isNaN(nan) })
 	quietedNaN := nan
-	if d128_isSNAN(nan) {
+	if d128_isSignaling(nan) {
 		quietedNaN = d128_quieted(nan)
 	}
 	if ctxnull != nil {
@@ -125,14 +125,14 @@ func ctxSignalSNanOperandFound_ctxnull(ctxnull *context, nan d128) d128 {
 // y is a NaN or only y is signaling. If either operand is signaling, the
 // result is quieted and invalidOperation is signaled.
 func ctxNanOperand2_ctxnull(ctxnull *context, x, y d128) d128 {
-	verify("", func() bool { return d128_isNAN(x) || d128_isNAN(y) })
-	takeY := !d128_isNAN(x) || (d128_isSNAN(y) && !d128_isSNAN(x))
+	verify("", func() bool { return d128_isNaN(x) || d128_isNaN(y) })
+	takeY := !d128_isNaN(x) || (d128_isSignaling(y) && !d128_isSignaling(x))
 	theNaN := x
 	if takeY {
 		theNaN = y
 	}
-	verify("", func() bool { return d128_isNAN(theNaN) })
-	isSignaling := d128_isSNAN(x) || d128_isSNAN(y)
+	verify("", func() bool { return d128_isNaN(theNaN) })
+	isSignaling := d128_isSignaling(x) || d128_isSignaling(y)
 	if !isSignaling {
 		return theNaN
 	}
@@ -142,8 +142,8 @@ func ctxNanOperand2_ctxnull(ctxnull *context, x, y d128) d128 {
 // ctxNanOperand1_ctxnull propagates a single NaN operand: a quiet NaN unchanged; a signaling NaN
 // quieted, with invalidOperation signaled.
 func ctxNanOperand1_ctxnull(ctxnull *context, x d128) d128 {
-	verify("", func() bool { return d128_isNAN(x) })
-	if d128_isQNAN(x) {
+	verify("", func() bool { return d128_isNaN(x) })
+	if d128_isQuietNaN(x) {
 		return x
 	}
 	return ctxSignalSNanOperandFound_ctxnull(ctxnull, x)
@@ -163,7 +163,7 @@ func signalInexactUnderflow_quiet(dec d128) d128 { return dec }
 func signalInvalidCompare_quiet() {}
 
 func signalSNanOperandFound_quiet(theNaN d128) d128 {
-	verify("", func() bool { return d128_isNAN(theNaN) })
+	verify("", func() bool { return d128_isNaN(theNaN) })
 	quieted := d128_quieted(theNaN)
 	return quieted
 }

@@ -102,12 +102,12 @@ func dpd128Decode(dpdHi, dpdLo int64) d128 {
 // - Low 64 bits: lower 64 bits of T
 func dpd128Encode(d d128) u128 {
 	var coeff u128
-	if d128_isFIN(d) {
+	if d128_isFinite(d) {
 		coeff = d128_u128(d)
-	} else if d128_isNAN(d) {
+	} else if d128_isNaN(d) {
 		coeff = d128_nanPayload(d)
 	} else {
-		verify("", func() bool { return d128_isINF(d) })
+		verify("", func() bool { return d128_isInfinite(d) })
 		coeff = u128{0, 0}
 	}
 	verify("", func() bool { return isLt_pow10_34_bool_128(coeff.dw0, coeff.dw1) })
@@ -159,7 +159,7 @@ func encodeSignAndGCombinationFieldDpd128(d d128, mostSigBcd4 int) int {
 	sBit := d128_signBit(d)
 	var gField int
 
-	if d128_isFIN(d) {
+	if d128_isFinite(d) {
 		verify("", func() bool { return mostSigBcd4 >= 0 && mostSigBcd4 <= 9 })
 		biasedQExp := d128_qExp(d) + 6176
 		expMSB := (biasedQExp >> 12) & 0x3
@@ -172,12 +172,12 @@ func encodeSignAndGCombinationFieldDpd128(d d128, mostSigBcd4 int) int {
 			gPrefix = 0b11000 | (expMSB << 1) | (mostSigBcd4 & 0x1)
 		}
 		gField = (gPrefix << 12) | expLSB
-	} else if d128_isINF(d) {
+	} else if d128_isInfinite(d) {
 		gField = 0b11110 << 12
 	} else {
-		verify("", func() bool { return d128_isNAN(d) })
+		verify("", func() bool { return d128_isNaN(d) })
 		isSignaling := 0
-		if d128_isSNAN(d) {
+		if d128_isSignaling(d) {
 			isSignaling = 1
 		}
 		gField = (0b11111 << 12) | (isSignaling << 11)

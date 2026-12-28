@@ -25,13 +25,13 @@ func d128_stripTrailingZeros_ctx(x d128, maxToStrip int, ctx *context) d128 {
 
 // Shared implementation. `ctx == nil` for Quiet, non-nil for ctx-aware.
 func stripTrailingZerosImpl(x d128, maxToStrip int, ctxnull *context) d128 {
-	if d128_isNAN(x) {
+	if d128_isNaN(x) {
 		return ctxNanOperand1_ctxnull(ctxnull, x)
 	}
-	if d128_isINF(x) {
+	if d128_isInfinite(x) {
 		return x
 	}
-	if d128_isZER(x) {
+	if d128_isZero(x) {
 		return d128_zero(d128_signFlag(x), 0)
 	}
 	if maxToStrip <= 0 {

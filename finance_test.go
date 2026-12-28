@@ -36,7 +36,7 @@ func TestFinanceFinance(t *testing.T) {
 	check("npv r=0.20", "-87.96296296296296296296", d128_npv_tte(dec("0.20"), flows), tol)
 	// IRR + NPV-at-IRR ≈ 0
 	irr := d128_irr_tte(flows, dec("0.1"), dec("1e-10"), 200)
-	if d128_isNAN(irr) {
+	if d128_isNaN(irr) {
 		t.Fatal("IRR did not converge")
 	}
 	check("irr", "0.14332259275356270085", irr, tol)

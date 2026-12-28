@@ -33,7 +33,7 @@ func d128_effectiveAnnualRate_tte(nominalRate d128, timesPerYear int) d128 {
 // Fixed-rate mortgage / annuity payment: PV * r * (1+r)^n / ((1+r)^n - 1).
 // r = 0 -> PV / n (interest-free loan).
 func d128_mortgagePayment_tte(principal, periodicRate d128, numPayments int) d128 {
-	if d128_isZER(periodicRate) {
+	if d128_isZero(periodicRate) {
 		return d128_divide_tte(principal, d128_fromInt64(numPayments))
 	}
 	factor := d128_compound_tte(periodicRate, numPayments) // (1+r)^n
@@ -77,7 +77,7 @@ func d128_amortizationSchedule_tte(principal, periodicRate d128, numPayments int
 
 // Present value of an ordinary annuity: PMT * (1 - (1+r)^-n) / r. r = 0 -> PMT * n.
 func d128_presentValueAnnuity_tte(payment, periodicRate d128, numPeriods int) d128 {
-	if d128_isZER(periodicRate) {
+	if d128_isZero(periodicRate) {
 		return d128_multiply_tte(payment, d128_fromInt64(numPeriods))
 	}
 	discount := d128_divide_tte(const_FIN_ONE, d128_compound_tte(periodicRate, numPeriods))
@@ -87,7 +87,7 @@ func d128_presentValueAnnuity_tte(payment, periodicRate d128, numPeriods int) d1
 
 // Future value of an ordinary annuity: PMT * ((1+r)^n - 1) / r. r = 0 -> PMT * n.
 func d128_futureValueAnnuity_tte(payment, periodicRate d128, numPeriods int) d128 {
-	if d128_isZER(periodicRate) {
+	if d128_isZero(periodicRate) {
 		return d128_multiply_tte(payment, d128_fromInt64(numPeriods))
 	}
 	growth := d128_subtract_tte(d128_compound_tte(periodicRate, numPeriods), const_FIN_ONE)
@@ -154,7 +154,7 @@ func d128_irr_tte(cashFlows []d128, guess, tolerance d128, maxIter int) d128 {
 			divisor = d128_multiply_tte(divisor, onePlusR)
 			t += 1
 		}
-		if d128_isZER(npvDeriv) {
+		if d128_isZero(npvDeriv) {
 			return const_D128_QNAN0
 		}
 		step := d128_divide_tte(npvVal, npvDeriv)
@@ -184,7 +184,7 @@ func d128_mirr_tte(cashFlows []d128, financeRate, reinvestRate d128) d128 {
 		}
 		t += 1
 	}
-	verify("mirr: no negative cash flows found", func() bool { return !d128_isZER(pvNeg) })
+	verify("mirr: no negative cash flows found", func() bool { return !d128_isZero(pvNeg) })
 	ratio := d128_divide_tte(fvPos, d128_negate(pvNeg))
 	return d128_subtract_tte(d128_rootn_tte(ratio, n-1), const_FIN_ONE)
 }

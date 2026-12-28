@@ -77,8 +77,8 @@ func d128_expm1_rnd_ctxnull(x d128, rounding round, ctxnull *context) d128 {
 		t := d128_expm1_rnd_ctxnull(x, const_ROUND_TOWARD_ZERO, tz)
 		return round05Up_finish_ctxnull(t, tz.flags, ctxnull)
 	}
-	if d128_isFIN(x) {
-		if d128_isZER(x) {
+	if d128_isFinite(x) {
+		if d128_isZero(x) {
 			return x // expm1(±0) = ±0
 		}
 		return expM1FNZ(x, rounding, ctxnull)
@@ -96,8 +96,8 @@ func d128_exp2m1_rnd_ctxnull(x d128, rounding round, ctxnull *context) d128 {
 		t := d128_exp2m1_rnd_ctxnull(x, const_ROUND_TOWARD_ZERO, tz)
 		return round05Up_finish_ctxnull(t, tz.flags, ctxnull)
 	}
-	if d128_isFIN(x) {
-		if d128_isZER(x) {
+	if d128_isFinite(x) {
+		if d128_isZero(x) {
 			return x // exp2m1(±0) = ±0
 		}
 		return exp2M1FNZ(x, rounding, ctxnull)
@@ -115,8 +115,8 @@ func d128_exp10m1_rnd_ctxnull(x d128, rounding round, ctxnull *context) d128 {
 		t := d128_exp10m1_rnd_ctxnull(x, const_ROUND_TOWARD_ZERO, tz)
 		return round05Up_finish_ctxnull(t, tz.flags, ctxnull)
 	}
-	if d128_isFIN(x) {
-		if d128_isZER(x) {
+	if d128_isFinite(x) {
+		if d128_isZero(x) {
 			return x // exp10m1(±0) = ±0
 		}
 		return exp10M1FNZ(x, rounding, ctxnull)
@@ -128,8 +128,8 @@ func d128_exp10m1_rnd_ctxnull(x d128, rounding round, ctxnull *context) d128 {
 
 // Log family: -1 -> -inf with divideByZero; below -1 (and -inf) -> invalid; +inf -> +inf.
 func logP1Dispatch(x d128, base int, rounding round, ctxnull *context) d128 {
-	if d128_isFIN(x) {
-		if d128_isZER(x) {
+	if d128_isFinite(x) {
+		if d128_isZero(x) {
 			return x // ±0, sign and exponent kept
 		}
 		if d128_signFlag(x) {
@@ -143,10 +143,10 @@ func logP1Dispatch(x d128, base int, rounding round, ctxnull *context) d128 {
 		}
 		return logP1FNZ(x, base, rounding, ctxnull)
 	}
-	if d128_isNAN(x) {
+	if d128_isNaN(x) {
 		return ctxNanOperand1_ctxnull(ctxnull, x)
 	}
-	verify("", func() bool { return d128_isINF(x) })
+	verify("", func() bool { return d128_isInfinite(x) })
 	if d128_signFlag(x) {
 		return ctxSignalInvalidOperation_ctxnull(ctxnull, causeLogOfNegNumber, const_D128_QNAN0)
 	}
@@ -155,10 +155,10 @@ func logP1Dispatch(x d128, base int, rounding round, ctxnull *context) d128 {
 
 // Exp family: +inf -> +inf, -inf -> -1 exactly, NaN propagates.
 func expM1NonFinite(x d128, ctxnull *context) d128 {
-	if d128_isNAN(x) {
+	if d128_isNaN(x) {
 		return ctxNanOperand1_ctxnull(ctxnull, x)
 	}
-	verify("", func() bool { return d128_isINF(x) })
+	verify("", func() bool { return d128_isInfinite(x) })
 	if d128_signFlag(x) {
 		return d128_fromInt64(-1)
 	}

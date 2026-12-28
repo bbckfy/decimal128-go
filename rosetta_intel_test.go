@@ -136,15 +136,15 @@ func parseIntelLine(line string) (rosettaCase, bool) {
 // records the operand-1 quieted NaN even when decNumber would pick operand 2, so
 // when the Intel-expected value matches Intel's choice we substitute our choice.
 func intelNanBinary(op1, op2, expected d128) d128 {
-	if !(d128_isNAN(expected) && d128_isNAN(op1) && d128_isNAN(op2)) {
+	if !(d128_isNaN(expected) && d128_isNaN(op1) && d128_isNaN(op2)) {
 		return expected
 	}
 	intelChoice := d128_quieted(op1)
 	if d128_bitwiseEQ(expected, intelChoice) {
-		if d128_isSNAN(op1) {
+		if d128_isSignaling(op1) {
 			return d128_quieted(op1)
 		}
-		if d128_isSNAN(op2) {
+		if d128_isSignaling(op2) {
 			return d128_quieted(op2)
 		}
 		return d128_quieted(op1)
@@ -154,36 +154,36 @@ func intelNanBinary(op1, op2, expected d128) d128 {
 
 // intelNanTernary normalizes fma's NaN result to decNumber's cohort convention.
 func intelNanTernary(op1, op2, op3, expected d128) d128 {
-	if !d128_isNAN(expected) {
+	if !d128_isNaN(expected) {
 		return expected
 	}
-	if !(d128_isNAN(op1) || d128_isNAN(op2) || d128_isNAN(op3)) {
+	if !(d128_isNaN(op1) || d128_isNaN(op2) || d128_isNaN(op3)) {
 		return expected
 	}
 	src := op3
-	if d128_isNAN(op2) {
+	if d128_isNaN(op2) {
 		src = op2
 	}
-	if d128_isNAN(op1) {
+	if d128_isNaN(op1) {
 		src = op1
 	}
 	intelChoice := d128_quieted(src)
 	if !d128_bitwiseEQ(expected, intelChoice) {
 		return expected
 	}
-	if d128_isSNAN(op1) {
+	if d128_isSignaling(op1) {
 		return d128_quieted(op1)
 	}
-	if d128_isSNAN(op2) {
+	if d128_isSignaling(op2) {
 		return d128_quieted(op2)
 	}
-	if d128_isSNAN(op3) {
+	if d128_isSignaling(op3) {
 		return d128_quieted(op3)
 	}
-	if d128_isNAN(op1) {
+	if d128_isNaN(op1) {
 		return d128_quieted(op1)
 	}
-	if d128_isNAN(op2) {
+	if d128_isNaN(op2) {
 		return d128_quieted(op2)
 	}
 	return d128_quieted(op3)
@@ -195,14 +195,14 @@ var intelZero = d128_fromInt64(0)
 // to decNumber's conventions (which pick a specific operand among a min/max
 // cohort of equal values differing only in exponent).
 func intelNumber(op1, op2, expected d128, isMax bool) d128 {
-	xNaN := d128_isNAN(op1)
-	yNaN := d128_isNAN(op2)
+	xNaN := d128_isNaN(op1)
+	yNaN := d128_isNaN(op2)
 
-	if xNaN != yNaN && d128_isNAN(expected) {
-		if xNaN && d128_isSNAN(op1) {
+	if xNaN != yNaN && d128_isNaN(expected) {
+		if xNaN && d128_isSignaling(op1) {
 			return op2
 		}
-		if yNaN && d128_isSNAN(op2) {
+		if yNaN && d128_isSignaling(op2) {
 			return op1
 		}
 	}

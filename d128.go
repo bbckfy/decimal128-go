@@ -92,46 +92,44 @@ func d128_sciExp(x d128) int {
 
 // --- predicates ---
 
-func d128_isNegative(x d128) bool { return d128_signFlag(x) }
+func d128_isSignMinus(x d128) bool { return d128_signFlag(x) }
 
 // Whether `x` is infinite or NaN.
-func d128_isNonFinite(x d128) bool { return ushr_64_64(x.ubdHi64, 60) == 7 }
+func d128_isNotFinite(x d128) bool { return ushr_64_64(x.ubdHi64, 60) == 7 }
 
 func d128_isFinite(x d128) bool { return ushr_64_64(x.ubdHi64, 60) != 7 }
 
-func d128_isFIN(x d128) bool { return ushr_64_64(x.ubdHi64, 60) != 7 }
-
 // Whether `x` is zero: a finite value whose coefficient is zero.
-func d128_isZER(x d128) bool { return ((x.ubdHi64 << 15) | x.ubdLo64) == 0 }
+func d128_isZero(x d128) bool { return ((x.ubdHi64 << 15) | x.ubdLo64) == 0 }
 
-func d128_isNotZER(x d128) bool { return ((x.ubdHi64 << 15) | x.ubdLo64) != 0 }
+func d128_isNotZero(x d128) bool { return ((x.ubdHi64 << 15) | x.ubdLo64) != 0 }
 
-func d128_isFNZ(x d128) bool { return d128_isFinite(x) && !d128_isZER(x) }
+func d128_isFiniteNonzero(x d128) bool { return d128_isFinite(x) && !d128_isZero(x) }
 
-func d128_isINF(x d128) bool { return ushr_64_64(x.ubdHi64, 59) == 14 }
+func d128_isInfinite(x d128) bool { return ushr_64_64(x.ubdHi64, 59) == 14 }
 
-func d128_isNAN(x d128) bool { return ushr_64_64(x.ubdHi64, 59) == 15 }
+func d128_isNaN(x d128) bool { return ushr_64_64(x.ubdHi64, 59) == 15 }
 
-func d128_isNotNAN(x d128) bool { return ushr_64_64(x.ubdHi64, 59) != 15 }
+func d128_isNotNaN(x d128) bool { return ushr_64_64(x.ubdHi64, 59) != 15 }
 
-func d128_isQNAN(x d128) bool { return ushr_64_64(x.ubdHi64, 58) == 30 }
+func d128_isQuietNaN(x d128) bool { return ushr_64_64(x.ubdHi64, 58) == 30 }
 
-func d128_isSNAN(x d128) bool { return ushr_64_64(x.ubdHi64, 58) == 31 }
+func d128_isSignaling(x d128) bool { return ushr_64_64(x.ubdHi64, 58) == 31 }
 
-func d128_isNotSNAN(x d128) bool { return ushr_64_64(x.ubdHi64, 58) != 31 }
+func d128_isNotSignaling(x d128) bool { return ushr_64_64(x.ubdHi64, 58) != 31 }
 
 func d128_isSubnormal(x d128) bool {
-	return d128_isFNZ(x) && d128_sciExp(x) < -6143
+	return d128_isFiniteNonzero(x) && d128_sciExp(x) < -6143
 }
 
 func d128_isNormal(x d128) bool {
-	return d128_isFNZ(x) && d128_sciExp(x) >= -6143
+	return d128_isFiniteNonzero(x) && d128_sciExp(x) >= -6143
 }
 
 // Whether x is a canonical encoding (IEEE 754-2019 Section 3.5.2).
 func d128_isCanonical(x d128) bool { return true }
 
-func d128_bothFinite(x, y d128) bool { return d128_isFIN(x) && d128_isFIN(y) }
+func d128_bothFinite(x, y d128) bool { return d128_isFinite(x) && d128_isFinite(y) }
 
 // --- IEEE 754-2019 §5.7.2 class codes (matching Intel bid128_class 0-9) ---
 
@@ -149,31 +147,31 @@ const (
 )
 
 func d128_ieeeClass(x d128) int {
-	if d128_isSNAN(x) {
+	if d128_isSignaling(x) {
 		return const_CLASS_SIGNALING_NAN
 	}
-	if d128_isQNAN(x) {
+	if d128_isQuietNaN(x) {
 		return const_CLASS_QUIET_NAN
 	}
-	if d128_isINF(x) {
-		if d128_isNegative(x) {
+	if d128_isInfinite(x) {
+		if d128_isSignMinus(x) {
 			return const_CLASS_NEGATIVE_INFINITY
 		}
 		return const_CLASS_POSITIVE_INFINITY
 	}
-	if d128_isZER(x) {
-		if d128_isNegative(x) {
+	if d128_isZero(x) {
+		if d128_isSignMinus(x) {
 			return const_CLASS_NEGATIVE_ZERO
 		}
 		return const_CLASS_POSITIVE_ZERO
 	}
 	if d128_isSubnormal(x) {
-		if d128_isNegative(x) {
+		if d128_isSignMinus(x) {
 			return const_CLASS_NEGATIVE_SUBNORMAL
 		}
 		return const_CLASS_POSITIVE_SUBNORMAL
 	}
-	if d128_isNegative(x) {
+	if d128_isSignMinus(x) {
 		return const_CLASS_NEGATIVE_NORMAL
 	}
 	return const_CLASS_POSITIVE_NORMAL
@@ -222,7 +220,7 @@ var (
 )
 
 func d128_nanPayload(x d128) u128 {
-	if !d128_isNAN(x) {
+	if !d128_isNaN(x) {
 		return u128{0, 0}
 	}
 	ubdHi := x.ubdHi64
@@ -235,7 +233,7 @@ func d128_nanPayload(x d128) u128 {
 }
 
 func d128_quieted(x d128) d128 {
-	verify("", func() bool { return d128_isNAN(x) })
+	verify("", func() bool { return d128_isNaN(x) })
 	return d128{ubdLo64: x.ubdLo64, ubdHi64: x.ubdHi64 &^ (int64(1) << 58)}
 }
 

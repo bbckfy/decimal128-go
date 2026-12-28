@@ -361,25 +361,25 @@ func d128_divide_rnd_ctxnull(x, y d128, rounding round, ctxnull *context) d128 {
 	}
 	resultSign := d128_signFlag(x) != d128_signFlag(y)
 	if d128_bothFinite(x, y) {
-		if d128_isNotZER(x) && d128_isNotZER(y) {
+		if d128_isNotZero(x) && d128_isNotZero(y) {
 			return divFnzFnz_rnd_ctx(x, y, resultSign, rounding, ctxnull)
 		}
-		if d128_isZER(x) && d128_isZER(y) {
+		if d128_isZero(x) && d128_isZero(y) {
 			return ctxSignalInvalidOperation_ctxnull(ctxnull, causeDivZeroByZero, const_D128_QNAN0)
 		}
-		if d128_isZER(x) {
+		if d128_isZero(x) {
 			return d128_zero(resultSign, d128_qExp(x)-d128_qExp(y))
 		}
 		return ctxSignalDivByZero_ctxnull(ctxnull, resultSign)
 	}
-	if d128_isNAN(x) || d128_isNAN(y) {
+	if d128_isNaN(x) || d128_isNaN(y) {
 		return ctxNanOperand2_ctxnull(ctxnull, x, y)
 	}
-	verify("", func() bool { return d128_isINF(x) || d128_isINF(y) })
-	if d128_isINF(x) && d128_isINF(y) {
+	verify("", func() bool { return d128_isInfinite(x) || d128_isInfinite(y) })
+	if d128_isInfinite(x) && d128_isInfinite(y) {
 		return ctxSignalInvalidOperation_ctxnull(ctxnull, causeDivInfByInf, const_D128_QNAN0)
 	}
-	if d128_isINF(y) {
+	if d128_isInfinite(y) {
 		return d128_zero(resultSign, -6176)
 	}
 	return d128_infinity(resultSign)
@@ -394,18 +394,18 @@ func d128_remainderTrunc_ctx(x, y d128, ctx *context) d128 {
 
 func d128_remainderTrunc_ctxnull(x, y d128, ctxnull *context) d128 {
 	if d128_bothFinite(x, y) {
-		if d128_isNotZER(x) && d128_isNotZER(y) {
+		if d128_isNotZero(x) && d128_isNotZero(y) {
 			return remainderTruncFnzFnz(x, y)
 		}
-		if d128_isZER(x) && d128_isNotZER(y) {
+		if d128_isZero(x) && d128_isNotZero(y) {
 			return d128_zero(d128_signFlag(x), min(d128_qExp(x), d128_qExp(y)))
 		}
 		return ctxSignalInvalidOperation_ctxnull(ctxnull, causeDivByZeroInRemainderOp, const_D128_QNAN0)
 	}
-	if d128_isNAN(x) || d128_isNAN(y) {
+	if d128_isNaN(x) || d128_isNaN(y) {
 		return ctxNanOperand2_ctxnull(ctxnull, x, y)
 	}
-	if d128_isINF(x) {
+	if d128_isInfinite(x) {
 		return ctxSignalInvalidOperation_ctxnull(ctxnull, causeInfNumeratorInRemainderOp, const_D128_QNAN0)
 	}
 	return x
@@ -418,18 +418,18 @@ func d128_remainderNear_ctx(x, y d128, ctx *context) d128 {
 
 func d128_remainderNear_ctxnull(x, y d128, ctxnull *context) d128 {
 	if d128_bothFinite(x, y) {
-		if d128_isNotZER(x) && d128_isNotZER(y) {
+		if d128_isNotZero(x) && d128_isNotZero(y) {
 			return remainderNearFnzFnz(x, y)
 		}
-		if d128_isZER(x) && d128_isNotZER(y) {
+		if d128_isZero(x) && d128_isNotZero(y) {
 			return d128_zero(d128_signFlag(x), min(d128_qExp(x), d128_qExp(y)))
 		}
 		return ctxSignalInvalidOperation_ctxnull(ctxnull, causeDivByZeroInRemainderOp, const_D128_QNAN0)
 	}
-	if d128_isNAN(x) || d128_isNAN(y) {
+	if d128_isNaN(x) || d128_isNaN(y) {
 		return ctxNanOperand2_ctxnull(ctxnull, x, y)
 	}
-	if d128_isINF(x) {
+	if d128_isInfinite(x) {
 		return ctxSignalInvalidOperation_ctxnull(ctxnull, causeInfNumeratorInRemainderOp, const_D128_QNAN0)
 	}
 	return x
@@ -437,27 +437,27 @@ func d128_remainderNear_ctxnull(x, y d128, ctxnull *context) d128 {
 
 func d128_divideInteger_ctxnull(x, y d128, ctxnull *context) d128 {
 	if d128_bothFinite(x, y) {
-		if d128_isNotZER(x) && d128_isNotZER(y) {
+		if d128_isNotZero(x) && d128_isNotZero(y) {
 			return divIntFnzFnz_rnd_ctx(x, y, ctxnull)
 		}
 		resultSign := d128_signFlag(x) != d128_signFlag(y)
-		if d128_isZER(x) && d128_isZER(y) {
+		if d128_isZero(x) && d128_isZero(y) {
 			return ctxSignalInvalidOperation_ctxnull(ctxnull, causeDivZeroByZero, const_D128_QNAN0)
 		}
-		if d128_isZER(x) {
+		if d128_isZero(x) {
 			return d128_zero(resultSign, 0)
 		}
 		return ctxSignalDivByZero_ctxnull(ctxnull, resultSign)
 	}
-	if d128_isNAN(x) || d128_isNAN(y) {
+	if d128_isNaN(x) || d128_isNaN(y) {
 		return ctxNanOperand2_ctxnull(ctxnull, x, y)
 	}
 	resultSign := d128_signFlag(x) != d128_signFlag(y)
-	verify("", func() bool { return d128_isINF(x) || d128_isINF(y) })
-	if d128_isINF(x) && d128_isINF(y) {
+	verify("", func() bool { return d128_isInfinite(x) || d128_isInfinite(y) })
+	if d128_isInfinite(x) && d128_isInfinite(y) {
 		return ctxSignalInvalidOperation_ctxnull(ctxnull, causeDivInfByInf, const_D128_QNAN0)
 	}
-	if d128_isINF(x) {
+	if d128_isInfinite(x) {
 		return d128_infinity(resultSign)
 	}
 	return d128_zero(resultSign, 0)
@@ -546,15 +546,15 @@ func divPow10Divisor_rnd_ctx(x d128, resultSign bool, qPreferred, m int, roundin
 
 func divIntFnzFnz_rnd_ctx(x, y d128, ctxnull *context) d128 {
 	q1 := d128_divide_rnd_ctxnull(x, y, const_ROUND_TOWARD_ZERO, nil) // quiet
-	verify("", func() bool { return d128_isFIN(q1) })
+	verify("", func() bool { return d128_isFinite(q1) })
 	q2 := d128_roundToIntegralTowardZeroSignalInexact_ctxnull(q1, nil)
-	verify("", func() bool { return d128_isFIN(q2) })
+	verify("", func() bool { return d128_isFinite(q2) })
 	q2Q := d128_qExp(q2)
 	verify("", func() bool { return q2Q >= 0 })
 	if q2Q == 0 {
 		return q2
 	}
-	if d128_isZER(q2) {
+	if d128_isZero(q2) {
 		return d128_zero(d128_signFlag(q2), 0)
 	}
 	zQ := q2Q

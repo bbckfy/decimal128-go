@@ -29,8 +29,8 @@ func d128_rSqrt_rnd_ctxnull(x d128, rounding round, ctxnull *context) d128 {
 		t := d128_rSqrt_rnd_ctxnull(x, const_ROUND_TOWARD_ZERO, tz)
 		return round05Up_finish_ctxnull(t, tz.flags, ctxnull)
 	}
-	if d128_isFIN(x) {
-		if d128_isZER(x) {
+	if d128_isFinite(x) {
+		if d128_isZero(x) {
 			// rSqrt(±0) = ±inf, a pole: divideByZero (IEEE 754-2019 9.2.1).
 			return ctxSignalDivByZero_ctxnull(ctxnull, d128_signFlag(x))
 		}
@@ -39,10 +39,10 @@ func d128_rSqrt_rnd_ctxnull(x d128, rounding round, ctxnull *context) d128 {
 		}
 		return rSqrtFnz(x, rounding, ctxnull)
 	}
-	if d128_isNAN(x) {
+	if d128_isNaN(x) {
 		return ctxNanOperand1_ctxnull(ctxnull, x)
 	}
-	verify("", func() bool { return d128_isINF(x) })
+	verify("", func() bool { return d128_isInfinite(x) })
 	if d128_signFlag(x) {
 		return ctxSignalInvalidOperation_ctxnull(ctxnull, causeSquareRootOfNegInfinity, const_D128_QNAN0)
 	}

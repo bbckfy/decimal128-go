@@ -39,12 +39,12 @@ const (
 // of T.
 func bid128Encode(d d128) u128 {
 	var coeff u128
-	if d128_isFIN(d) {
+	if d128_isFinite(d) {
 		coeff = d128_u128(d)
-	} else if d128_isNAN(d) {
+	} else if d128_isNaN(d) {
 		coeff = d128_nanPayload(d)
 	} else {
-		verify("", func() bool { return d128_isINF(d) })
+		verify("", func() bool { return d128_isInfinite(d) })
 		coeff = u128{0, 0}
 	}
 
@@ -69,17 +69,17 @@ func encodeSignAndGCombinationFieldBid128(d d128, mostSigBits3 int) int64 {
 	signBitLong := int64(d128_signBit(d)) << 63
 	var gCombinationField int
 
-	if d128_isFIN(d) {
+	if d128_isFinite(d) {
 		qExp := d128_qExp(d)
 		verify("", func() bool { return qExp >= const_QTINY_NEG_6176 && qExp <= const_QMAX_6111 })
 		biasedQExp := qExp - const_QTINY_NEG_6176
 		verify("", func() bool { return (biasedQExp & 0x3000) != 0x3000 })
 		gCombinationField = (biasedQExp << 3) | mostSigBits3
-	} else if d128_isINF(d) {
+	} else if d128_isInfinite(d) {
 		gCombinationField = 0b11110 << 12
 	} else {
-		verify("", func() bool { return d128_isNAN(d) })
-		if d128_isSNAN(d) {
+		verify("", func() bool { return d128_isNaN(d) })
+		if d128_isSignaling(d) {
 			gCombinationField = 0b111111 << 11
 		} else {
 			gCombinationField = 0b111110 << 11

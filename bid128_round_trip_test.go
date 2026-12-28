@@ -63,15 +63,15 @@ func TestBid128RoundTripRoundTrip_allCases(t *testing.T) {
 			t.Errorf("Round-trip mismatch for %s", tc[0])
 		}
 		// Cross-check classification flags survived (paranoia).
-		if d128_isNAN(decoded) != d128_isNAN(original) || d128_isSNAN(decoded) != d128_isSNAN(original) ||
-			d128_isINF(decoded) != d128_isINF(original) || d128_isZER(decoded) != d128_isZER(original) ||
+		if d128_isNaN(decoded) != d128_isNaN(original) || d128_isSignaling(decoded) != d128_isSignaling(original) ||
+			d128_isInfinite(decoded) != d128_isInfinite(original) || d128_isZero(decoded) != d128_isZero(original) ||
 			d128_signFlag(decoded) != d128_signFlag(original) {
 			t.Errorf("classification mismatch in %s", tc[0])
 		}
-		if d128_isFNZ(original) && d128_qExp(decoded) != d128_qExp(original) {
+		if d128_isFiniteNonzero(original) && d128_qExp(decoded) != d128_qExp(original) {
 			t.Errorf("qExp mismatch in %s", tc[0])
 		}
-		if d128_isNAN(original) && d128_nanPayload(decoded) != d128_nanPayload(original) {
+		if d128_isNaN(original) && d128_nanPayload(decoded) != d128_nanPayload(original) {
 			t.Errorf("NaN payload mismatch in %s", tc[0])
 		}
 	}

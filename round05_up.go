@@ -33,7 +33,7 @@ package decimal128
 // unit in the last place when inexact is set and the finite result's last digit is
 // 0 or 5; otherwise it returns truncated unchanged.
 func round05Up_fromTowardZero(truncated d128, inexact bool) d128 {
-	if !inexact || !d128_isFIN(truncated) {
+	if !inexact || !d128_isFinite(truncated) {
 		return truncated
 	}
 	// A last digit of 0 or 5 is a coefficient that is a multiple of 5.

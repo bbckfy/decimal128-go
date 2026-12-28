@@ -21,11 +21,11 @@ func hyperbolic(fn wideHyperbolic, x d128, rounding round, ctxnull *context) d12
 		t := hyperbolic(fn, x, const_ROUND_TOWARD_ZERO, tz)
 		return round05Up_finish_ctxnull(t, tz.flags, ctxnull)
 	}
-	if d128_isNAN(x) {
+	if d128_isNaN(x) {
 		return ctxNanOperand1_ctxnull(ctxnull, x)
 	}
 	neg := d128_signFlag(x)
-	if d128_isINF(x) {
+	if d128_isInfinite(x) {
 		if fn == const_WIDE_ATANH || (fn == const_WIDE_ACOSH && neg) {
 			return ctxSignalInvalidOperation_ctxnull(ctxnull, causeOutsideDomain, const_D128_QNAN0)
 		}
@@ -40,7 +40,7 @@ func hyperbolic(fn wideHyperbolic, x d128, rounding round, ctxnull *context) d12
 		}
 		return const_D128_NEG_INFINITY
 	}
-	if d128_isZER(x) {
+	if d128_isZero(x) {
 		if fn == const_WIDE_COSH {
 			return d128_fromInt64QExp_ctxnull(1, 0, ctxnull)
 		}

@@ -200,14 +200,14 @@ func d128_pown_rnd_ctxnull(x d128, n int, rounding round, ctxnull *context) d128
 		t := d128_pown_rnd_ctxnull(x, n, const_ROUND_TOWARD_ZERO, tz)
 		return round05Up_finish_ctxnull(t, tz.flags, ctxnull)
 	}
-	if d128_isNAN(x) {
+	if d128_isNaN(x) {
 		// pown(x, 0) is 1 unless x is a signaling NaN (IEEE 754-2019 Section 9.2).
-		if n == 0 && d128_isQNAN(x) {
+		if n == 0 && d128_isQuietNaN(x) {
 			return d128_fromInt64(1)
 		}
 		return ctxNanOperand1_ctxnull(ctxnull, x)
 	}
-	if d128_isFIN(x) && !d128_isZER(x) {
+	if d128_isFinite(x) && !d128_isZero(x) {
 		// One correctly rounded operation, whose preferred exponent is pown's n * Q(x):
 		// the same result as the evaluation below, without it.
 		switch n {

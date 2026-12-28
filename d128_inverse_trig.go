@@ -161,17 +161,17 @@ func arcTangent(pi bool, x d128, rounding round, ctxnull *context) d128 {
 		t := arcTangent(pi, x, const_ROUND_TOWARD_ZERO, tz)
 		return round05Up_finish_ctxnull(t, tz.flags, ctxnull)
 	}
-	if d128_isNAN(x) {
+	if d128_isNaN(x) {
 		return ctxNanOperand1_ctxnull(ctxnull, x)
 	}
 	neg := d128_signFlag(x)
-	if d128_isINF(x) { // 9.2.1
+	if d128_isInfinite(x) { // 9.2.1
 		if pi {
 			return arcExact(neg, 5, -1, ctxnull)
 		}
 		return arcHalfPi(neg, rounding, ctxnull)
 	}
-	if d128_isZER(x) {
+	if d128_isZero(x) {
 		return d128_zero(neg, 0)
 	}
 	cx := d128_u128(x)
@@ -193,14 +193,14 @@ func arcSineCosine(acos, pi bool, x d128, rounding round, ctxnull *context) d128
 		t := arcSineCosine(acos, pi, x, const_ROUND_TOWARD_ZERO, tz)
 		return round05Up_finish_ctxnull(t, tz.flags, ctxnull)
 	}
-	if d128_isNAN(x) {
+	if d128_isNaN(x) {
 		return ctxNanOperand1_ctxnull(ctxnull, x)
 	}
-	if d128_isINF(x) {
+	if d128_isInfinite(x) {
 		return ctxSignalInvalidOperation_ctxnull(ctxnull, causeOutsideDomain, const_D128_QNAN0)
 	}
 	neg := d128_signFlag(x)
-	if d128_isZER(x) {
+	if d128_isZero(x) {
 		if !acos {
 			return d128_zero(neg, 0)
 		}
@@ -279,12 +279,12 @@ func arcTangent2(pi bool, y, x d128, rounding round, ctxnull *context) d128 {
 		t := arcTangent2(pi, y, x, const_ROUND_TOWARD_ZERO, tz)
 		return round05Up_finish_ctxnull(t, tz.flags, ctxnull)
 	}
-	if d128_isNAN(y) || d128_isNAN(x) {
+	if d128_isNaN(y) || d128_isNaN(x) {
 		return ctxNanOperand2_ctxnull(ctxnull, y, x)
 	}
 	neg, left := d128_signFlag(y), d128_signFlag(x)
-	yinf, xinf := d128_isINF(y), d128_isINF(x)
-	yzero, xzero := !yinf && d128_isZER(y), !xinf && d128_isZER(x)
+	yinf, xinf := d128_isInfinite(y), d128_isInfinite(x)
+	yzero, xzero := !yinf && d128_isZero(y), !xinf && d128_isZero(x)
 	// 9.2.1's special cases: constants, inexact unless 0 in radians, exact in
 	// half-revolutions
 	if yzero {

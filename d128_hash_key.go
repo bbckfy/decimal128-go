@@ -58,7 +58,7 @@ type hashKey struct {
 // `u64StripAllTrailingZeroDigits` (one word) or `strip_s128sc_128` (two words).
 func d128_hashKey(x d128) hashKey {
 	if !d128_isFinite(x) {
-		if d128_isNAN(x) {
+		if d128_isNaN(x) {
 			return hashKey{tag: const_HASHKEY_NAN}
 		}
 		return hashKey{tag: const_HASHKEY_POS_INF + d128_signBit(x)}

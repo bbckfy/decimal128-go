@@ -69,8 +69,8 @@ func d128_log10_rnd_ctxnull(x d128, rounding round, ctxnull *context) d128 {
 // negative, NaN, infinity, and log10 of an exact power of ten); any other
 // finite x goes to logImplFNZ.
 func logDispatch(x d128, base int, rounding round, ctxnull *context) d128 {
-	if d128_isFIN(x) {
-		if d128_isZER(x) {
+	if d128_isFinite(x) {
+		if d128_isZero(x) {
 			// log(±0) = −∞, signalling division-by-zero.
 			return ctxSignalDivByZero_ctxnull(ctxnull, true)
 		}
@@ -83,10 +83,10 @@ func logDispatch(x d128, base int, rounding round, ctxnull *context) d128 {
 		}
 		return logImplFNZ(x, base, rounding, ctxnull)
 	}
-	if d128_isNAN(x) {
+	if d128_isNaN(x) {
 		return ctxNanOperand1_ctxnull(ctxnull, x)
 	}
-	verify("", func() bool { return d128_isINF(x) })
+	verify("", func() bool { return d128_isInfinite(x) })
 	if d128_signFlag(x) {
 		return ctxSignalInvalidOperation_ctxnull(ctxnull, causeLogOfNegNumber, const_D128_QNAN0)
 	}

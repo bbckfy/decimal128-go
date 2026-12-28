@@ -352,18 +352,18 @@ func d128_subtract_slow_rnd_ctxnull(x, y d128, rounding round, ctxnull *context)
 		}
 	}
 	// The NaN, non-finite, zero and general cases.
-	if d128_isNAN(x) || d128_isNAN(y) {
+	if d128_isNaN(x) || d128_isNaN(y) {
 		return ctxNanOperand2_ctxnull(ctxnull, x, y)
 	}
 	yNeg := d128_negate(y)
-	if d128_isNonFinite(x) || d128_isNonFinite(yNeg) || d128_isZER(x) || d128_isZER(yNeg) {
+	if d128_isNotFinite(x) || d128_isNotFinite(yNeg) || d128_isZero(x) || d128_isZero(yNeg) {
 		return d128_add_rnd_ctxnull(x, yNeg, rounding, ctxnull)
 	}
 	return addFnzFnz_rnd_ctxnull(x, yNeg, rounding, ctxnull)
 }
 
 func subMagUnalignedFnzFnz_rnd_ctxnull(zSign bool, m, s d128, rounding round, ctxnull *context) d128 {
-	verify("", func() bool { return d128_isFNZ(m) && d128_isFNZ(s) })
+	verify("", func() bool { return d128_isFiniteNonzero(m) && d128_isFiniteNonzero(s) })
 	verify("", func() bool { return d128_qExp(m) != d128_qExp(s) })
 	verify("", func() bool { return cmpMagFnzFnz(m, s) > 0 })
 	mQ := d128_qExp(m)

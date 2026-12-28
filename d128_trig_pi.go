@@ -52,10 +52,10 @@ func trigPi(fn trigPiFunction, x d128, rounding round, ctxnull *context) d128 {
 		t := trigPi(fn, x, const_ROUND_TOWARD_ZERO, tz)
 		return round05Up_finish_ctxnull(t, tz.flags, ctxnull)
 	}
-	if d128_isNAN(x) {
+	if d128_isNaN(x) {
 		return ctxNanOperand1_ctxnull(ctxnull, x)
 	}
-	if d128_isINF(x) {
+	if d128_isInfinite(x) {
 		return ctxSignalInvalidOperation_ctxnull(ctxnull, causeOutsideDomain, const_D128_QNAN0)
 	}
 	xneg := d128_signFlag(x)

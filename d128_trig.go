@@ -22,14 +22,14 @@ func trig(fn wideTrig, x d128, rounding round, ctxnull *context) d128 {
 		t := trig(fn, x, const_ROUND_TOWARD_ZERO, tz)
 		return round05Up_finish_ctxnull(t, tz.flags, ctxnull)
 	}
-	if d128_isNAN(x) {
+	if d128_isNaN(x) {
 		return ctxNanOperand1_ctxnull(ctxnull, x)
 	}
-	if d128_isINF(x) {
+	if d128_isInfinite(x) {
 		return ctxSignalInvalidOperation_ctxnull(ctxnull, causeOutsideDomain, const_D128_QNAN0)
 	}
 	neg := d128_signFlag(x)
-	if d128_isZER(x) {
+	if d128_isZero(x) {
 		if fn == const_WIDE_COS {
 			return d128_fromInt64QExp_ctxnull(1, 0, ctxnull)
 		}

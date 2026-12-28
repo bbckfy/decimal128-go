@@ -7,56 +7,56 @@
 package decimal128
 
 func d128_minimum_ctx(x, y d128, ctx *context) d128 {
-	if d128_isSNAN(x) || d128_isSNAN(y) {
+	if d128_isSignaling(x) || d128_isSignaling(y) {
 		ctx.flags.set(const_INVALID_OPERATION)
 	}
 	return d128_minimum(x, y)
 }
 
 func d128_maximum_ctx(x, y d128, ctx *context) d128 {
-	if d128_isSNAN(x) || d128_isSNAN(y) {
+	if d128_isSignaling(x) || d128_isSignaling(y) {
 		ctx.flags.set(const_INVALID_OPERATION)
 	}
 	return d128_maximum(x, y)
 }
 
 func d128_minimumNumber_ctx(x, y d128, ctx *context) d128 {
-	if d128_isSNAN(x) || d128_isSNAN(y) {
+	if d128_isSignaling(x) || d128_isSignaling(y) {
 		ctx.flags.set(const_INVALID_OPERATION)
 	}
 	return d128_minimumNumber(x, y)
 }
 
 func d128_maximumNumber_ctx(x, y d128, ctx *context) d128 {
-	if d128_isSNAN(x) || d128_isSNAN(y) {
+	if d128_isSignaling(x) || d128_isSignaling(y) {
 		ctx.flags.set(const_INVALID_OPERATION)
 	}
 	return d128_maximumNumber(x, y)
 }
 
 func d128_minimumMagnitude_ctx(x, y d128, ctx *context) d128 {
-	if d128_isSNAN(x) || d128_isSNAN(y) {
+	if d128_isSignaling(x) || d128_isSignaling(y) {
 		ctx.flags.set(const_INVALID_OPERATION)
 	}
 	return d128_minimumMagnitude(x, y)
 }
 
 func d128_maximumMagnitude_ctx(x, y d128, ctx *context) d128 {
-	if d128_isSNAN(x) || d128_isSNAN(y) {
+	if d128_isSignaling(x) || d128_isSignaling(y) {
 		ctx.flags.set(const_INVALID_OPERATION)
 	}
 	return d128_maximumMagnitude(x, y)
 }
 
 func d128_minimumMagnitudeNumber_ctx(x, y d128, ctx *context) d128 {
-	if d128_isSNAN(x) || d128_isSNAN(y) {
+	if d128_isSignaling(x) || d128_isSignaling(y) {
 		ctx.flags.set(const_INVALID_OPERATION)
 	}
 	return d128_minimumMagnitudeNumber(x, y)
 }
 
 func d128_maximumMagnitudeNumber_ctx(x, y d128, ctx *context) d128 {
-	if d128_isSNAN(x) || d128_isSNAN(y) {
+	if d128_isSignaling(x) || d128_isSignaling(y) {
 		ctx.flags.set(const_INVALID_OPERATION)
 	}
 	return d128_maximumMagnitudeNumber(x, y)

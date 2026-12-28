@@ -172,23 +172,23 @@ func dispatch(c *rosettaCase) (outcome, string) {
 	case "d128_toIntelLibbidString":
 		return checkFormat(c, const_FORMAT_INTEL_LIBBID)
 	case "d128_isSigned":
-		return checkPredicate(c, d128_isNegative)
+		return checkPredicate(c, d128_isSignMinus)
 	case "d128_isInf":
-		return checkPredicate(c, d128_isINF)
+		return checkPredicate(c, d128_isInfinite)
 	case "d128_isFinite":
 		return checkPredicate(c, d128_isFinite)
 	case "d128_isNaN":
-		return checkPredicate(c, d128_isNAN)
+		return checkPredicate(c, d128_isNaN)
 	case "d128_isSignaling":
-		return checkPredicate(c, d128_isSNAN)
+		return checkPredicate(c, d128_isSignaling)
 	case "d128_isQNaN":
-		return checkPredicate(c, d128_isQNAN)
+		return checkPredicate(c, d128_isQuietNaN)
 	case "d128_isNormal":
 		return checkPredicate(c, d128_isNormal)
 	case "d128_isSubnormal":
 		return checkPredicate(c, d128_isSubnormal)
 	case "d128_isZero":
-		return checkPredicate(c, d128_isZER)
+		return checkPredicate(c, d128_isZero)
 	case "d128_add_ctx", "add":
 		return checkBinaryCtx(c, d128_add_ctx)
 	case "d128_subtract_ctx", "subtract":
@@ -600,7 +600,7 @@ func cairoQuirk(c *rosettaCase) string {
 // 754-2019 §6.3 leaves a NaN result's sign unspecified, and the corpus expects
 // the operand's).
 func fmsAddend(c d128) d128 {
-	if d128_isNAN(c) {
+	if d128_isNaN(c) {
 		return c
 	}
 	return d128_negate(c)

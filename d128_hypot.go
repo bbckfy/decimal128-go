@@ -32,7 +32,7 @@ func d128_hypot_rnd_ctxnull(x, y d128, rounding round, ctxnull *context) d128 {
 		t := d128_hypot_rnd_ctxnull(x, y, const_ROUND_TOWARD_ZERO, tz)
 		return round05Up_finish_ctxnull(t, tz.flags, ctxnull)
 	}
-	if d128_isFNZ(x) && d128_isFNZ(y) {
+	if d128_isFiniteNonzero(x) && d128_isFiniteNonzero(y) {
 		return hypotFnzFnz(x, y, rounding, ctxnull)
 	}
 	return hypotSpecial(x, y, ctxnull)
@@ -42,24 +42,24 @@ func d128_hypot_rnd_ctxnull(x, y d128, rounding round, ctxnull *context) d128 {
 // hypot(±inf, qNaN) and hypot(qNaN, ±inf) are +inf; a signaling NaN signals invalid;
 // hypot(±0, ±0) is +0. A zero gives the other operand's magnitude, exactly.
 func hypotSpecial(x, y d128, ctxnull *context) d128 {
-	if d128_isNAN(x) || d128_isNAN(y) {
-		if (d128_isINF(x) && d128_isQNAN(y)) || (d128_isQNAN(x) && d128_isINF(y)) {
+	if d128_isNaN(x) || d128_isNaN(y) {
+		if (d128_isInfinite(x) && d128_isQuietNaN(y)) || (d128_isQuietNaN(x) && d128_isInfinite(y)) {
 			return const_D128_POS_INFINITY
 		}
 		return ctxNanOperand2_ctxnull(ctxnull, x, y)
 	}
-	if d128_isINF(x) || d128_isINF(y) {
+	if d128_isInfinite(x) || d128_isInfinite(y) {
 		return const_D128_POS_INFINITY
 	}
 	// A zero: the other operand's magnitude, with the smaller of the two exponents, or as
 	// near to it as 34 digits allow.
 	qx, qy := d128_qExp(x), d128_qExp(y)
 	low := min(qx, qy)
-	if d128_isZER(x) && d128_isZER(y) {
+	if d128_isZero(x) && d128_isZero(y) {
 		return d128_zero(false, low)
 	}
 	other := x
-	if d128_isZER(x) {
+	if d128_isZero(x) {
 		other = y
 	}
 	c := d128_u128(other)

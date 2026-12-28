@@ -35,8 +35,8 @@ func d128_rootn_rnd_ctxnull(x d128, n int, rounding round, ctxnull *context) d12
 	xSign := d128_signFlag(x)
 	nIsOdd := (n & 1) != 0
 
-	if d128_isFIN(x) {
-		if d128_isZER(x) {
+	if d128_isFinite(x) {
+		if d128_isZero(x) {
 			// rootn(±0, n): n < 0 → ±∞ (divideByZero); n > 0 → ±0. Sign carries
 			// only for odd n.
 			resultSign := nIsOdd && xSign
@@ -51,10 +51,10 @@ func d128_rootn_rnd_ctxnull(x d128, n int, rounding round, ctxnull *context) d12
 		}
 		return rootnFNZ(x, n, rounding, ctxnull)
 	}
-	if d128_isNAN(x) {
+	if d128_isNaN(x) {
 		return ctxNanOperand1_ctxnull(ctxnull, x)
 	}
-	verify("", func() bool { return d128_isINF(x) })
+	verify("", func() bool { return d128_isInfinite(x) })
 	// x = ±∞.
 	if xSign && nIsOdd {
 		if n < 0 {

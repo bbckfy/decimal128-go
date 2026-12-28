@@ -114,23 +114,23 @@ func Inf(sign int) Decimal128 {
 // --- classification ---
 
 // IsNaN reports whether this value is a quiet or signaling NaN.
-func (d Decimal128) IsNaN() bool { return d128_isNAN(d.core) }
+func (d Decimal128) IsNaN() bool { return d128_isNaN(d.core) }
 
 // IsSignalingNaN reports whether this value is a signaling NaN.
-func (d Decimal128) IsSignalingNaN() bool { return d128_isSNAN(d.core) }
+func (d Decimal128) IsSignalingNaN() bool { return d128_isSignaling(d.core) }
 
 // IsFinite reports whether this value is finite (neither infinite nor NaN).
 func (d Decimal128) IsFinite() bool { return d128_isFinite(d.core) }
 
 // IsInf reports whether this value is positive or negative infinity.
-func (d Decimal128) IsInf() bool { return d128_isINF(d.core) }
+func (d Decimal128) IsInf() bool { return d128_isInfinite(d.core) }
 
 // IsZero reports whether this value is positive or negative zero.
-func (d Decimal128) IsZero() bool { return d128_isZER(d.core) }
+func (d Decimal128) IsZero() bool { return d128_isZero(d.core) }
 
 // Signbit reports whether the sign of this value is negative. NaN and zero carry
 // a sign like any other value.
-func (d Decimal128) Signbit() bool { return d128_isNegative(d.core) }
+func (d Decimal128) Signbit() bool { return d128_isSignMinus(d.core) }
 
 // --- formatting ---
 

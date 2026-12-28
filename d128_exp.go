@@ -68,8 +68,8 @@ func d128_exp10_rnd_ctxnull(x d128, rounding round, ctxnull *context) d128 {
 // --- dispatch ---
 
 func expDispatch(x d128, base int, rounding round, ctxnull *context) d128 {
-	if d128_isFIN(x) {
-		if d128_isZER(x) {
+	if d128_isFinite(x) {
+		if d128_isZero(x) {
 			return d128_fromInt64(1) // exp(±0) = 1 exactly
 		}
 		// |x| >= 10^6: the result overflows (x > 0) or underflows to 0 (x < 0).
@@ -105,10 +105,10 @@ func expDispatch(x d128, base int, rounding round, ctxnull *context) d128 {
 		}
 		return roundUnroundedResult_ctxnull(r, rounding, ctxnull)
 	}
-	if d128_isNAN(x) {
+	if d128_isNaN(x) {
 		return ctxNanOperand1_ctxnull(ctxnull, x)
 	}
-	verify("", func() bool { return d128_isINF(x) })
+	verify("", func() bool { return d128_isInfinite(x) })
 	if d128_signFlag(x) {
 		return d128_zero(false, 0) // exp(−∞) = +0
 	}

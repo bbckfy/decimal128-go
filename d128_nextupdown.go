@@ -51,8 +51,8 @@ func d128_nextDown_ctxnull(x d128, ctxnull *context) d128 {
 
 func nextUpOrDown_ctxnull(x d128, isUp bool, ctxnull *context) d128 {
 	signX := d128_signFlag(x)
-	if d128_isFIN(x) {
-		if d128_isZER(x) {
+	if d128_isFinite(x) {
+		if d128_isZero(x) {
 			// From signed zero, the next step is the smallest finite whose sign
 			// is opposite to the direction:
 			//   nextUp(±0)  → +minFinite
@@ -66,7 +66,7 @@ func nextUpOrDown_ctxnull(x d128, isUp bool, ctxnull *context) d128 {
 		}
 		return nextFnzAwayFromZero(x)
 	}
-	if d128_isINF(x) {
+	if d128_isInfinite(x) {
 		// signX==true, isUp==true:  -∞ nextUp   → maxFinite(-).
 		// signX==false, isUp==false: +∞ nextDown → maxFinite(+).
 		if signX == isUp {
@@ -75,8 +75,8 @@ func nextUpOrDown_ctxnull(x d128, isUp bool, ctxnull *context) d128 {
 		return x
 	}
 	// NaN: quiet returned as-is; signaling quieted (and signaled under a ctx).
-	verify("", func() bool { return d128_isNAN(x) })
-	if d128_isQNAN(x) {
+	verify("", func() bool { return d128_isNaN(x) })
+	if d128_isQuietNaN(x) {
 		return x
 	}
 	if ctxnull != nil {
@@ -87,7 +87,7 @@ func nextUpOrDown_ctxnull(x d128, isUp bool, ctxnull *context) d128 {
 
 // Walk one ulp away from zero (increase magnitude).
 func nextFnzAwayFromZero(x d128) d128 {
-	verify("", func() bool { return d128_isFNZ(x) })
+	verify("", func() bool { return d128_isFiniteNonzero(x) })
 	signX := d128_signFlag(x)
 	qExp := d128_qExp(x)
 	coeff := d128_u128(x)
@@ -115,7 +115,7 @@ func nextFnzAwayFromZero(x d128) d128 {
 
 // Walk one ulp toward zero (decrease magnitude).
 func nextFnzTowardZero(x d128) d128 {
-	verify("", func() bool { return d128_isFNZ(x) })
+	verify("", func() bool { return d128_isFiniteNonzero(x) })
 	signX := d128_signFlag(x)
 	qExp := d128_qExp(x)
 	coeff := d128_u128(x)

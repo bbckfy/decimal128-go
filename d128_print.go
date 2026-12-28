@@ -150,7 +150,7 @@ func d128_format(x d128, formatStyle int) string {
 		storeLane(out, int(s+nh), ascii8Digits(lo))
 		return unsafe.String((*byte)(out), s+nh+8)
 	}
-	if (formatStyle == const_FORMAT_AUTO || formatStyle == const_FORMAT_ENGINEERING) && d128_isFIN(x) {
+	if (formatStyle == const_FORMAT_AUTO || formatStyle == const_FORMAT_ENGINEERING) && d128_isFinite(x) {
 		c := d128_u128(x)
 		if c.dw1 == 0 {
 			qExp := d128_qExp(x)
@@ -330,7 +330,7 @@ func stringifyDecimalU64(sign bool, u uint64, n int, f int) string {
 }
 
 func stringifyDecimalFull(x d128, formatStyle int) string {
-	if d128_isFIN(x) {
+	if d128_isFinite(x) {
 		return toFiniteString(d128_signFlag(x), d128_qExp(x), d128_u128(x), formatStyle)
 	} else if formatStyle == const_FORMAT_INTEL_LIBBID {
 		return toIntelLibbidNonFinite(x)
@@ -346,11 +346,11 @@ var const_INTEL_LIBBID_SPECIAL_STRINGS = []string{"+Inf", "-Inf", "+NaN", "-NaN"
 
 func toNonFiniteString(x d128) string {
 	signBit := d128_signBit(x)
-	if d128_isINF(x) {
+	if d128_isInfinite(x) {
 		return const_SPECIAL_VALUE_STRINGS[signBit]
 	}
 	snanBit := 0
-	if !d128_isNotSNAN(x) {
+	if !d128_isNotSignaling(x) {
 		snanBit = 1
 	}
 	nanIndex := 2 + (snanBit << 1)
@@ -684,9 +684,9 @@ func toIntelLibbidString(sign bool, qExp int, coeff u128, digitLen int) string {
 func toIntelLibbidNonFinite(x d128) string {
 	signBit := d128_signBit(x)
 	index := 4
-	if d128_isINF(x) {
+	if d128_isInfinite(x) {
 		index = 0
-	} else if d128_isNotSNAN(x) {
+	} else if d128_isNotSignaling(x) {
 		index = 2
 	}
 	return const_INTEL_LIBBID_SPECIAL_STRINGS[index+signBit]
@@ -758,7 +758,7 @@ func renderDecimal8Digits(x d128, p unsafe.Pointer) int {
 //
 //go:noinline
 func renderDecimalGeneral(x d128, formatStyle int, out []byte) int {
-	if (formatStyle == const_FORMAT_AUTO || formatStyle == const_FORMAT_ENGINEERING) && d128_isFIN(x) {
+	if (formatStyle == const_FORMAT_AUTO || formatStyle == const_FORMAT_ENGINEERING) && d128_isFinite(x) {
 		c := d128_u128(x)
 		if c.dw1 == 0 {
 			qExp := d128_qExp(x)
