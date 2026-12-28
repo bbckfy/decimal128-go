@@ -89,7 +89,7 @@ func base2FloatLoad(bn int, c *[12]uint64, e int) base2Float {
 // base2FloatMul (C's mul).
 func base2FloatMul(bn int, a, b base2Float) base2Float {
 	var p [24]uint64
-	wordsMultiply(p[:2*bn], a.w[:bn], b.w[:bn])
+	mul_u64Array(p[:2*bn], a.w[:bn], b.w[:bn])
 	return base2FloatNorm(bn, p[:2*bn], a.e+b.e, a.neg != b.neg)
 }
 
@@ -97,7 +97,7 @@ func base2FloatMul(bn int, a, b base2Float) base2Float {
 // normalized.
 func base2FloatSquare(bn int, a base2Float) base2Float {
 	var p [24]uint64
-	wordsSquare(p[:2*bn], a.w[:bn])
+	sqr_u64Array(p[:2*bn], a.w[:bn])
 	return base2FloatNorm(bn, p[:2*bn], 2*a.e, false)
 }
 
@@ -105,7 +105,7 @@ func base2FloatSquare(bn int, a base2Float) base2Float {
 func base2FloatMulw(bn int, a base2Float, m uint64) base2Float {
 	var p [13]uint64
 	mw := [1]uint64{m}
-	wordsMultiply(p[:bn+1], mw[:], a.w[:bn])
+	mul_u64Array(p[:bn+1], mw[:], a.w[:bn])
 	return base2FloatNorm(bn, p[:bn+1], a.e+64, a.neg)
 }
 
@@ -173,7 +173,7 @@ func base2FloatAdd(bn int, a, b base2Float) base2Float {
 		x[i+1] = a.w[i]
 		y[i+1] = b.w[i]
 	}
-	wordsShiftRight(z[:bn+2], y[:bn+2], a.e-b.e)
+	shr_u64Array(z[:bn+2], y[:bn+2], a.e-b.e)
 	if a.neg == b.neg {
 		for i := 0; i < bn+2; i++ {
 			x[i], c = bits.Add64(x[i], z[i], c)
@@ -184,7 +184,7 @@ func base2FloatAdd(bn int, a, b base2Float) base2Float {
 		x[i], c = bits.Sub64(x[i], z[i], c)
 	}
 	if c != 0 {
-		wordsNegate(x[:bn+2])
+		neg_u64Array(x[:bn+2])
 	}
 	return base2FloatNorm(bn, x[:bn+2], a.e+64, a.neg != (c != 0))
 }

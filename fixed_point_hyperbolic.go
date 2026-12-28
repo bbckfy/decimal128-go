@@ -32,7 +32,7 @@ func decimalValue(c unsignedInt128, q int) base2Float {
 }
 
 // expValue (C's expValue) returns y 10^k from expCore: y has 188 fraction bits.
-func expValue(y *fixedThreeWords, k int) base2Float {
+func expValue(y *fixed192, k int) base2Float {
 	w := [5]uint64{0, 0, y[0], y[1], y[2]}
 	return base2FloatPow10(4, base2FloatNorm(4, w[:], 4, false), k)
 }
@@ -56,7 +56,7 @@ func roundValue(v base2Float, window int, neg bool, rounding round, ctxnull *con
 // whole word.
 func lnOfValue(v base2Float, s *[4]uint64) {
 	// v = 2^(e - 1) (1 + f), f being the 192 bits after the first
-	f := fixedThreeWords{(v.w[1] << 1) | (v.w[0] >> 63), (v.w[2] << 1) | (v.w[1] >> 63), (v.w[3] << 1) | (v.w[2] >> 63)}
+	f := fixed192{(v.w[1] << 1) | (v.w[0] >> 63), (v.w[2] << 1) | (v.w[1] >> 63), (v.w[3] << 1) | (v.w[2] >> 63)}
 	s[0], s[1], s[2], s[3] = 0, 0, 0, 0
 	addMultiple(s, &const_FIXED_LN2, 0, v.e-1)
 	lnCore(&f, s)
@@ -75,7 +75,7 @@ func lnOfTwice(c unsignedInt128, q int, s *[4]uint64) {
 	if e != 0 {
 		cf = shiftLeftUnsigned128(c, 128-e)
 	}
-	v := fixedThreeWords{0, cf.lo, cf.hi}
+	v := fixed192{0, cf.lo, cf.hi}
 	s[0], s[1], s[2], s[3] = 0, 0, 0, 0
 	addMultiple(s, &const_FIXED_LN10, 2, q)
 	addMultiple(s, &const_FIXED_LN2, 0, e+1)
@@ -181,7 +181,7 @@ func nearZero(fn hyperbolicFunction, neg bool, x base2Float, rounding round, ctx
 // expBased (C's expBased): sinh, cosh and tanh.
 func expBased(fn hyperbolicFunction, neg bool, c unsignedInt128, q int, rounding round, ctxnull *context) (d128, bool) {
 	var o [5]uint64
-	toFixed(&o, c, q)                 // |x|, below 10^5 here, and at least 10^-20
+	ofDecimal_fixed64_256(&o, c, q)   // |x|, below 10^5 here, and at least 10^-20
 	if o[4] == 0 && (o[3]>>48) == 0 { // below 2^-16
 		return nearZero(fn, neg, decimalValue(c, q), rounding, ctxnull)
 	}

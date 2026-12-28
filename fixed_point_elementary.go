@@ -57,8 +57,8 @@ func fixedDecimal(m []uint64, sh int, guess int, window int) (z unsignedInt128, 
 		}
 		var t [4]uint64
 		t[0], t[1], t[2], t[3] = pow10_4(33 - d)
-		wordsMultiply(p[1:], m, t[:]) // and 64 more fraction bits, so that sh + 64 >= 256
-		wordsShiftRight(o[:], p[:n+5], sh-192)
+		mul_u64Array(p[1:], m, t[:]) // and 64 more fraction bits, so that sh + 64 >= 256
+		shr_u64Array(o[:], p[:n+5], sh-192)
 		z = unsignedInt128{lo: o[4], hi: o[5]}
 		if o[6] != 0 || !isBelow128(z, powerOfTen128(34)) {
 			d++
@@ -183,7 +183,7 @@ func wholeNumber(c unsignedInt128, q int) (uint64, bool) {
 	}
 	for k := -q; k > 0; { // c / 10^-q, 19 digits at a time, while nothing is left over
 		step := min(k, 19)
-		quotient, r := unsignedDividePow10(c, step)
+		quotient, r := divPow10_q128r64_128(c, step)
 		if r != 0 {
 			return 0, false
 		}
@@ -200,7 +200,7 @@ func fixedPointExp(x d128, rounding round, ctxnull *context) (d128, bool) {
 		return d128{}, false
 	}
 	var o [5]uint64
-	toFixed(&o, a.c, a.q)
+	ofDecimal_fixed64_256(&o, a.c, a.q)
 	if o[4] > 14200 {
 		return d128{}, false
 	}
@@ -240,7 +240,7 @@ func fixedPointExp10(x d128, rounding round, ctxnull *context) (d128, bool) {
 	}
 	var o [5]uint64
 	var p [9]uint64
-	toFixed(&o, a.c, a.q)
+	ofDecimal_fixed64_256(&o, a.c, a.q)
 	// x = n + the fraction, which is then at least 0
 	n := int(o[4])
 	if a.neg {
@@ -248,13 +248,13 @@ func fixedPointExp10(x d128, rounding round, ctxnull *context) (d128, bool) {
 		if o[0]|o[1]|o[2]|o[3] != 0 {
 			n--
 		}
-		wordsNegate(o[:4])
+		neg_u64Array(o[:4])
 	}
 	if n > 6144 || n < -6144 {
 		return d128{}, false
 	}
 	// Times ln 10. The error is below 2^-240.
-	wordsMultiply(p[:8], o[:4], const_FIXED_LN10[:])
+	mul_u64Array(p[:8], o[:4], const_FIXED_LN10[:])
 	var carry uint64
 	for i := 0; i < 4; i++ { // const_FIXED_LN10 is ln 10 - 2
 		lo, c1 := bits.Add64(o[i]<<1, p[i+4], 0)
@@ -274,7 +274,7 @@ func fixedPointExp10(x d128, rounding round, ctxnull *context) (d128, bool) {
 // word. It is low by less than 2^-240.
 func timesLn2(o *[5]uint64) {
 	var p [9]uint64
-	wordsMultiply(p[:], o[:], const_FIXED_LN2[:])
+	mul_u64Array(p[:], o[:], const_FIXED_LN2[:])
 	copy(o[:], p[4:9])
 }
 
@@ -287,7 +287,7 @@ func fixedPointExp2(x d128, rounding round, ctxnull *context) (d128, bool) {
 	}
 	// |x| ln 2. It is low by less than 2^-240.
 	var o [5]uint64
-	toFixed(&o, a.c, a.q)
+	ofDecimal_fixed64_256(&o, a.c, a.q)
 	timesLn2(&o)
 	if o[4] > 14200 {
 		return d128{}, false
@@ -305,7 +305,7 @@ func fixedPointExp2(x d128, rounding round, ctxnull *context) (d128, bool) {
 // word. It is low by less than 2^-240.
 func timesLn10(o *[5]uint64) {
 	var p [9]uint64
-	wordsMultiply(p[:], o[:], const_FIXED_LN10[:])
+	mul_u64Array(p[:], o[:], const_FIXED_LN10[:])
 	var carry uint64
 	for i := 0; i < 5; i++ { // const_FIXED_LN10 is ln 10 - 2; the integer word stays below 2^15
 		lo, c1 := bits.Add64(o[i]<<1, p[i+4], 0)
@@ -324,27 +324,27 @@ func expMinusOneNear0(neg bool, p []uint64, sh int, guess int, rounding round, c
 		top--
 	}
 	cut := 64*top + bits.Len64(p[top]) - 192
-	var z, f fixedThreeWords // |u| = z / 2^(192 + g), and the same as a fraction
-	wordsShiftRight(z[:], p, cut)
+	var z, f fixed192 // |u| = z / 2^(192 + g), and the same as a fraction
+	shr_u64Array(z[:], p, cut)
 	g := sh - cut - 192
-	wordsShiftRight(f[:], z[:], g)
+	shr_u64Array(f[:], z[:], g)
 	h := const_FIXED_FACT[13]
 	for k := 12; k >= 2; k-- {
-		t := fixedMultiply(&h, &f)
+		t := mul_fixed192(&h, &f)
 		if neg {
-			h = fixedSubtract(&const_FIXED_FACT[k], &t)
+			h = sub_fixed192(&const_FIXED_FACT[k], &t)
 		} else {
-			h, _ = fixedAdd(&const_FIXED_FACT[k], &t)
+			h, _ = add_fixed192(&const_FIXED_FACT[k], &t)
 		}
 	}
-	fh := fixedMultiply(&f, &h)
-	t := fixedMultiply(&z, &fh)
+	fh := mul_fixed192(&f, &h)
+	t := mul_fixed192(&z, &fh)
 	var carry uint64
-	var y fixedThreeWords
+	var y fixed192
 	if neg {
-		y = fixedSubtract(&z, &t)
+		y = sub_fixed192(&z, &t)
 	} else {
-		y, carry = fixedAdd(&z, &t)
+		y, carry = add_fixed192(&z, &t)
 	}
 	m := [4]uint64{y[0], y[1], y[2], carry}
 	return fixedRound(m[:], 192+g, guess, neg, 70, rounding, ctxnull)
@@ -362,7 +362,7 @@ func fixedPointExpMinusOne(x d128, base int, rounding round, ctxnull *context) (
 		return d128{}, false
 	}
 	var o [5]uint64
-	toFixed(&o, a.c, a.q)
+	ofDecimal_fixed64_256(&o, a.c, a.q)
 	if base == const_FIXED_POINT_BASE_10 {
 		timesLn10(&o)
 	}
@@ -374,7 +374,7 @@ func fixedPointExpMinusOne(x d128, base int, rounding round, ctxnull *context) (
 		// for 2^x - 1 and 10^x - 1, |u| = |x| ln base = p (ln base) / 2^(sh + 256),
 		// const_FIXED_LN2 being ln 2 and const_FIXED_LN10 ln 10 - 2.
 		var p [7]uint64
-		sh := wordsDecimal(&p, a.c, a.q)
+		sh := ofDecimal_u64Array(&p, a.c, a.q)
 		if base == const_FIXED_POINT_BASE_E {
 			return expMinusOneNear0(a.neg, p[:], sh, a.sci, rounding, ctxnull)
 		}
@@ -383,7 +383,7 @@ func fixedPointExpMinusOne(x d128, base int, rounding round, ctxnull *context) (
 			ln = [5]uint64{const_FIXED_LN10[0], const_FIXED_LN10[1], const_FIXED_LN10[2], const_FIXED_LN10[3], 2}
 		}
 		var w [12]uint64
-		wordsMultiply(w[:], p[:], ln[:])
+		mul_u64Array(w[:], p[:], ln[:])
 		return expMinusOneNear0(a.neg, w[:], sh+256, a.sci, rounding, ctxnull)
 	}
 	if (a.neg && o[4] >= 85) || (!a.neg && o[4] >= 77) {
@@ -411,7 +411,7 @@ func fixedPointExpMinusOne(x d128, base int, rounding round, ctxnull *context) (
 	if k >= 0 {
 		ten := [2]uint64{p10lo(k), p10hi(k)}
 		var w [5]uint64
-		wordsMultiply(w[:], y[:], ten[:])
+		mul_u64Array(w[:], y[:], ten[:])
 		for i := 0; i < 6; i++ {
 			var hiPart, loPart uint64
 			if i < 5 {
@@ -437,9 +437,9 @@ func fixedPointExpMinusOne(x d128, base int, rounding round, ctxnull *context) (
 		unit := [1]uint64{p10lo(16*j + k)}
 		var scaled [4]uint64
 		var w [8]uint64
-		wordsMultiply(scaled[:], y[:], unit[:])
-		wordsMultiply(w[:], scaled[:], const_FIXED_P10[j][:])
-		wordsShiftRight(m[:3], w[:], 188+int(const_FIXED_P10_SHIFT[j])-192)
+		mul_u64Array(scaled[:], y[:], unit[:])
+		mul_u64Array(w[:], scaled[:], const_FIXED_P10[j][:])
+		shr_u64Array(m[:3], w[:], 188+int(const_FIXED_P10_SHIFT[j])-192)
 		var b uint64
 		for i := 0; i < 3; i++ {
 			m[i], b = bits.Sub64(0, m[i], b)
@@ -458,14 +458,14 @@ func fixedPointExpMinusOne(x d128, base int, rounding round, ctxnull *context) (
 // with 255 fraction bits.
 func divideByLn2(s *[4]uint64) {
 	var p [8]uint64
-	wordsMultiply(p[:], s[:], const_FIXED_INVLN2_511[4:])
+	mul_u64Array(p[:], s[:], const_FIXED_INVLN2_511[4:])
 	copy(s[:], p[4:8])
 }
 
 // divideByLn10 (C's divideByLn10) sets s = s / ln 10.
 func divideByLn10(s *[4]uint64) {
 	var p [8]uint64
-	wordsMultiply(p[:], s[:], const_FIXED_INVLN10_512[4:])
+	mul_u64Array(p[:], s[:], const_FIXED_INVLN10_512[4:])
 	copy(s[:], p[4:8])
 }
 
@@ -529,7 +529,7 @@ func fixedLogNear1(base int, d unsignedInt128, q int, neg bool, rounding round, 
 func roundLog(s *[4]uint64, base int, rounding round, ctxnull *context) (d128, bool) {
 	neg := int64(s[3]) < 0
 	if neg {
-		wordsNegate(s[:])
+		neg_u64Array(s[:])
 	}
 	divideByLnBase(s, base)
 	return fixedRound(s[:], 192, firstDigit(s), neg, 58, rounding, ctxnull)
@@ -561,7 +561,7 @@ func fixedPointLog(x d128, base int, rounding round, ctxnull *context) (d128, bo
 	if e != 0 {
 		cf = shiftLeftUnsigned128(a.c, 128-e)
 	}
-	v := fixedThreeWords{0, cf.lo, cf.hi}
+	v := fixed192{0, cf.lo, cf.hi}
 	var s [4]uint64
 	addMultiple(&s, &const_FIXED_LN10, 2, a.q)
 	addMultiple(&s, &const_FIXED_LN2, 0, e)
@@ -604,7 +604,7 @@ func fixedPointLogOnePlus(x d128, base int, rounding round, ctxnull *context) (d
 		var t [4]uint64
 		t[0], t[1], t[2], t[3] = pow10_4(q)
 		cw := [2]uint64{a.c.lo, a.c.hi}
-		wordsMultiply(w[:6], cw[:], t[:])
+		mul_u64Array(w[:6], cw[:], t[:])
 		b := uint64(1)
 		for i := 0; i < 3; i++ {
 			w[i], b = bits.Add64(w[i], 0, b)
@@ -617,9 +617,9 @@ func fixedPointLogOnePlus(x d128, base int, rounding round, ctxnull *context) (d
 		top--
 	}
 	e := 64*top + bits.Len64(w[top]) - 1
-	var v fixedThreeWords
+	var v fixed192
 	wide := [6]uint64{0, 0, 0, w[0], w[1], w[2]}
-	wordsShiftRight(v[:], wide[:], e)
+	shr_u64Array(v[:], wide[:], e)
 	var s [4]uint64
 	addMultiple(&s, &const_FIXED_LN10, 2, q)
 	addMultiple(&s, &const_FIXED_LN2, 0, e)

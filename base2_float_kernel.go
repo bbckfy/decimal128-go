@@ -249,7 +249,7 @@ func base2FloatRound(bn int, v base2Float, safe int, rounding round, ctxnull *co
 		if sh < 0 {
 			sh = 0
 		}
-		wordsShiftRight(o[:], y.w[:bn], sh)
+		shr_u64Array(o[:], y.w[:bn], sh)
 		z := unsignedInt128{lo: o[4], hi: o[5]}
 		if !isBelow128(z, powerOfTen128(34)) {
 			d++
@@ -398,7 +398,7 @@ func base2FloatTurns(bn int, c unsignedInt128, q int, plusHalf bool) (d base2Flo
 	if q > 0 {
 		n += q*10/192 + 1 // log2(10) / 64 is below 10 / 192
 	}
-	wordsMultiply(w[:n+2], const_BASE2_FLOAT_INV_PI[const_BASE2_FLOAT_INV_PI_WORDS-n:], cw[:])
+	mul_u64Array(w[:n+2], const_BASE2_FLOAT_INV_PI[const_BASE2_FLOAT_INV_PI_WORDS-n:], cw[:])
 	for ; q < 0; q += 19 {
 		t := 19
 		if q > -19 {
@@ -413,7 +413,7 @@ func base2FloatTurns(bn int, c unsignedInt128, q int, plusHalf bool) (d base2Flo
 		t := p10lo(min(q, 19))
 		var carry uint64
 		for i := 0; i <= n; i++ {
-			carry, w[i] = multiplyAdd(w[i], t, carry, 0)
+			carry, w[i] = mulAdd_128_64x64(w[i], t, carry, 0)
 		}
 	}
 	if plusHalf {
@@ -424,10 +424,10 @@ func base2FloatTurns(bn int, c unsignedInt128, q int, plusHalf bool) (d base2Flo
 	odd = (w[n] & 1) != 0
 	above = (w[n-1] >> 63) != 0
 	if above {
-		wordsNegate(w[:n])
+		neg_u64Array(w[:n])
 	}
 	d = base2FloatNorm(bn, w[:n], 0, false)
-	wordsNegate(w[:n])
+	neg_u64Array(w[:n])
 	w[n-1] ^= 1 << 63
 	toHalf = base2FloatNorm(bn, w[:n], 0, false)
 	return d, odd, above, toHalf

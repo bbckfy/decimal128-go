@@ -87,7 +87,7 @@ func rSqrtFnz(x d128, rounding round, ctxnull *context) d128 {
 	m2 := m - m1
 	t1[0], t1[1], t1[2], t1[3] = pow10_4(m1)
 	t2[0], t2[1], t2[2], t2[3] = pow10_4(m2)
-	wordsMultiply(n[:], t1[:], t2[:])
+	mul_u64Array(n[:], t1[:], t2[:])
 	nn, nc := rSqrtWordCount(n[:]), rSqrtWordCount(c[:])
 	// R = floor(N / c), below 10^76 < 2^253, and whether anything is left over.
 	var quotient [wordStringMaxWords]uint64
@@ -99,7 +99,7 @@ func rSqrtFnz(x d128, rounding round, ctxnull *context) d128 {
 	var sq [8]uint64
 	var rem [4]uint64
 	var b uint64
-	wordsSquare(sq[:], s[:])
+	sqr_u64Array(sq[:], s[:])
 	for i := 0; i < 4; i++ {
 		rem[i], b = bits.Sub64(r[i], sq[i], b)
 	}
@@ -126,7 +126,7 @@ func rSqrtFnz(x d128, rounding round, ctxnull *context) d128 {
 		// N mod c = N - R c, below c < 2^117; 4 (N mod c) against c.
 		var rc [6]uint64
 		var left [2]uint64
-		wordsMultiply(rc[:], r[:], c[:])
+		mul_u64Array(rc[:], r[:], c[:])
 		left[0], b = bits.Sub64(n[0], rc[0], 0)
 		left[1], _ = bits.Sub64(n[1], rc[1], b)
 		four := unsignedInt128{lo: left[0] << 2, hi: (left[1] << 2) | (left[0] >> 62)}

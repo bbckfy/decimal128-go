@@ -82,7 +82,7 @@ func hypotTimesPow10(c unsignedInt128, k int) [4]uint64 {
 	var p [6]uint64
 	t[0], t[1], t[2], t[3] = pow10_4(k)
 	cw := [2]uint64{c.lo, c.hi}
-	wordsMultiply(p[:], t[:], cw[:])
+	mul_u64Array(p[:], t[:], cw[:])
 	return [4]uint64{p[0], p[1], p[2], p[3]}
 }
 
@@ -110,37 +110,37 @@ func hypotRootExact(r *[3]uint64, n *[6]uint64) bool {
 			m[i] = (hi << bs) | (lo >> (64 - bs))
 		}
 	}
-	a := fixedThreeWords{m[3], m[4], m[5]}
+	a := fixed192{m[3], m[4], m[5]}
 	// q = 1 / (2 sqrt a), in (1/2, 1]: from 50 bits by two Newton steps
 	d := 0.5 / math.Sqrt(float64(a[2])*0x1p-64)
-	q := fixedThreeWords{0, 0, ^uint64(0)}
+	q := fixed192{0, 0, ^uint64(0)}
 	if !(d >= 0.99999999999999) {
 		q[2] = uint64(d * 0x1p64)
 	}
-	quarter := fixedThreeWords{0, 0, uint64(1) << 62}
+	quarter := fixed192{0, 0, uint64(1) << 62}
 	for i := 0; i < 2; i++ {
-		qq := fixedSquare(&q)
-		u := fixedMultiply(&qq, &a) // near 1/4
+		qq := sqr_fixed192(&q)
+		u := mul_fixed192(&qq, &a) // near 1/4
 		low := u[2] < quarter[2]
-		var t fixedThreeWords
+		var t fixed192
 		if low {
-			t = fixedSubtract(&quarter, &u)
+			t = sub_fixed192(&quarter, &u)
 		} else {
-			t = fixedSubtract(&u, &quarter)
+			t = sub_fixed192(&u, &quarter)
 		}
-		t = fixedMultiply(&t, &q)
-		t, _ = fixedAdd(&t, &t)
+		t = mul_fixed192(&t, &q)
+		t, _ = add_fixed192(&t, &t)
 		if low {
-			q, _ = fixedAdd(&q, &t)
+			q, _ = add_fixed192(&q, &t)
 		} else {
-			q = fixedSubtract(&q, &t)
+			q = sub_fixed192(&q, &t)
 		}
 	}
-	s := fixedMultiply(&a, &q) // sqrt(a) / 2, low by a few last bits
-	wordsShiftRight(r[:], s[:], sh/2-1)
+	s := mul_fixed192(&a, &q) // sqrt(a) / 2, low by a few last bits
+	shr_u64Array(r[:], s[:], sh/2-1)
 	var p [6]uint64
 	for { // r is right, or off by one
-		wordsSquare(p[:], r[:])
+		sqr_u64Array(p[:], r[:])
 		var b, any uint64
 		var e [6]uint64
 		for i := 0; i < 6; i++ {
@@ -211,8 +211,8 @@ func hypotFnzFnz(x, y d128, rounding round, ctxnull *context) d128 {
 	v := hypotTimesPow10(b, qb-e)
 	var p, s [6]uint64
 	var r [3]uint64
-	wordsSquare(p[:], u[:3])
-	wordsSquare(s[:], v[:3])
+	sqr_u64Array(p[:], u[:3])
+	sqr_u64Array(s[:], v[:3])
 	var c uint64
 	for i := 0; i < 6; i++ {
 		s[i], c = bits.Add64(p[i], s[i], c)
@@ -223,7 +223,7 @@ func hypotFnzFnz(x, y d128, rounding round, ctxnull *context) d128 {
 		// Back to the exponent 10^low, or as near as 34 digits allow
 		z := unsignedInt128{lo: r[0], hi: r[1]}
 		for e < low {
-			q10, rem := unsignedDividePow10(z, 1)
+			q10, rem := divPow10_q128r64_128(z, 1)
 			if rem != 0 {
 				break
 			}

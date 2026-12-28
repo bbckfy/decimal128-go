@@ -54,7 +54,7 @@ func d128_powFixedPoint(x, y d128, rounding round, ctxnull *context) (d128, bool
 		e := bitLengthUnsigned128(c) - 1
 		// The fraction bits of c / 2^e, c's bits below its leading one, at the top of
 		// v[1 ... 2].
-		var v fixedThreeWords
+		var v fixed192
 		if k := uint(128 - e); k < 128 { // k from 1 to 127
 			if k >= 64 {
 				v[2] = c.lo << (k - 64)
@@ -68,7 +68,7 @@ func d128_powFixedPoint(x, y d128, rounding round, ctxnull *context) (d128, bool
 		lnCore(&v, &m)
 		lneg = int64(m[3]) < 0
 		if lneg {
-			wordsNegate(m[:])
+			neg_u64Array(m[:])
 		}
 	}
 	neg := lneg != yneg
@@ -92,25 +92,25 @@ func d128_powFixedPoint(x, y d128, rounding round, ctxnull *context) (d128, bool
 	var o [5]uint64
 	ycw := [2]uint64{yc.lo, yc.hi}
 	p[0] = 0 // 64 more fraction bits
-	wordsMultiply(p[1:], m[:], ycw[:])
+	mul_u64Array(p[1:], m[:], ycw[:])
 	shift += 64
 	if yq >= 0 {
 		var t [4]uint64
 		t[0], t[1], t[2], t[3] = pow10_4(yq)
-		wordsMultiply(w[:], p[:], t[:])
+		mul_u64Array(w[:], p[:], t[:])
 	} else {
 		j := (15 - yq) >> 4
 		tens := [1]uint64{p10lo(16*j + yq)}
-		wordsMultiply(w[:], p[:], tens[:])
+		mul_u64Array(w[:], p[:], tens[:])
 		// The lowest word is 0, and the highest too: m yc < 2^240 2^113, and 10^15 more
 		// fits.
 		var s [7]uint64
 		copy(s[:], w[1:8])
 		shift -= 64
-		wordsMultiply(w[:], s[:], const_FIXED_P10[j][:])
+		mul_u64Array(w[:], s[:], const_FIXED_P10[j][:])
 		shift += int(const_FIXED_P10_SHIFT[j])
 	}
-	wordsShiftRight(o[:], w[:], shift-256)
+	shr_u64Array(o[:], w[:], shift-256)
 
 	z, aboveHalf, e10, ok := expFixed(&o, neg, 0, false, 42)
 	if !ok {
