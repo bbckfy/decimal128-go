@@ -60,28 +60,28 @@ func cosSeries(t2 base2Float) base2Float {
 
 // fixedShiftLeft2 (C's f3_shl2) returns the 192-bit fraction a shifted left by 2, its top
 // 2 bits being 0.
-func fixedShiftLeft2(a fixedPoint192) fixedPoint192 {
-	return fixedPoint192{a[0] << 2, (a[1] << 2) | (a[0] >> 62), (a[2] << 2) | (a[1] >> 62)}
+func fixedShiftLeft2(a fixedThreeWords) fixedThreeWords {
+	return fixedThreeWords{a[0] << 2, (a[1] << 2) | (a[0] >> 62), (a[2] << 2) | (a[1] >> 62)}
 }
 
 // fixedShiftLeft1 (C's f3_shl1).
-func fixedShiftLeft1(a fixedPoint192) fixedPoint192 {
-	return fixedPoint192{a[0] << 1, (a[1] << 1) | (a[0] >> 63), (a[2] << 1) | (a[1] >> 63)}
+func fixedShiftLeft1(a fixedThreeWords) fixedThreeWords {
+	return fixedThreeWords{a[0] << 1, (a[1] << 1) | (a[0] >> 63), (a[2] << 1) | (a[1] >> 63)}
 }
 
 // fixedShiftLeft (C's f3_shl) returns a shifted left by z, 0 <= z < 64, its top z bits
 // being 0.
-func fixedShiftLeft(a fixedPoint192, z int) fixedPoint192 {
+func fixedShiftLeft(a fixedThreeWords, z int) fixedThreeWords {
 	if z == 0 {
 		return a
 	}
 	s := uint(z)
-	return fixedPoint192{a[0] << s, (a[1] << s) | (a[0] >> (64 - s)), (a[2] << s) | (a[1] >> (64 - s))}
+	return fixedThreeWords{a[0] << s, (a[1] << s) | (a[0] >> (64 - s)), (a[2] << s) | (a[1] >> (64 - s))}
 }
 
 // fixedShiftRight (C's f3_shr) returns a shifted right by s, s at least 0.
-func fixedShiftRight(a fixedPoint192, s int) fixedPoint192 {
-	var r fixedPoint192
+func fixedShiftRight(a fixedThreeWords, s int) fixedThreeWords {
+	var r fixedThreeWords
 	wordsShiftRight(r[:], a[:], s)
 	return r
 }
@@ -90,13 +90,13 @@ func fixedShiftRight(a fixedPoint192, s int) fixedPoint192 {
 // Newton steps from a double, 53 -> 106 -> 212 bits. Each step is at most the true value
 // (1/d (1 - (1 - dY)^2)), and the products are low, so Y never passes 1. The result is
 // low by below 4 last bits.
-func halfReciprocal(d fixedPoint192) fixedPoint192 {
+func halfReciprocal(d fixedThreeWords) fixedThreeWords {
 	y := 0.5 / (float64(d[2])*0x1p-64 + float64(d[1])*0x1p-128)
-	r := fixedPoint192{0, 0, ^uint64(0)}
+	r := fixedThreeWords{0, 0, ^uint64(0)}
 	if y < 1 {
 		r[2] = uint64(y * 0x1p64)
 	}
-	half := fixedPoint192{0, 0, 1 << 63}
+	half := fixedThreeWords{0, 0, 1 << 63}
 	for i := 0; i < 2; i++ { // r += 2 r (1/2 - d r)
 		p := fixedMultiply(&d, &r)
 		if p[2]>>63 != 0 {
@@ -116,7 +116,7 @@ func halfReciprocal(d fixedPoint192) fixedPoint192 {
 // + s^14/17! and q = 1/2! - s^2/4! + ... + s^14/16!, so that sin s = s - s s^2 p and vers
 // s = 1 - cos s = s^2 q. They leave out s^19/19! and s^18/18!, below 2^-215 and 2^-202,
 // and are low by below 4 last bits.
-func sinVersSeries(s2 fixedPoint192) (p, q fixedPoint192) {
+func sinVersSeries(s2 fixedThreeWords) (p, q fixedThreeWords) {
 	p = const_FIXED_FACT[17]
 	q = const_FIXED_FACT[16]
 	for i := 15; i >= 3; i -= 2 {
@@ -131,7 +131,7 @@ func sinVersSeries(s2 fixedPoint192) (p, q fixedPoint192) {
 }
 
 // sinTimesSeries returns s - s (s2 p), sin s from sinVersSeries's p.
-func sinTimesSeries(s, s2, p fixedPoint192) fixedPoint192 {
+func sinTimesSeries(s, s2, p fixedThreeWords) fixedThreeWords {
 	t := fixedMultiply(&s2, &p)
 	t = fixedMultiply(&s, &t)
 	return fixedSubtract(&s, &t)
@@ -143,9 +143,9 @@ func sinTimesSeries(s, s2, p fixedPoint192) fixedPoint192 {
 //	sin(A + s) = sin A - sin A vers s + sin s - vers A sin s
 //	vers(A + s) = vers A + vers s - vers A vers s + sin A sin s
 //
-// Every term is in [0, 1), and the sums are too; fixedPoint192 arithmetic wraps, so the
+// Every term is in [0, 1), and the sums are too; fixedThreeWords arithmetic wraps, so the
 // order is free.
-func rotate(sinA, versA *fixedPoint192, sn, vs *fixedPoint192) {
+func rotate(sinA, versA *fixedThreeWords, sn, vs *fixedThreeWords) {
 	sa, va := *sinA, *versA
 	m1 := fixedMultiply(&sa, vs)
 	a := fixedSubtract(&sa, &m1)
@@ -166,7 +166,7 @@ func rotate(sinA, versA *fixedPoint192, sn, vs *fixedPoint192) {
 // or cot) leaves m / 2^sh a whole number, with no fraction bits to round by:
 // fixedDecimal, which cannot take that shift, would decline it, below 10^34 as within any
 // window of 0 and above it as more than 34 digits. It is declined here.
-func roundWords(m fixedPoint192, sh int, e10 int, window int, neg bool, rounding round, ctxnull *context) (d128, bool) {
+func roundWords(m fixedThreeWords, sh int, e10 int, window int, neg bool, rounding round, ctxnull *context) (d128, bool) {
 	if sh < 0 {
 		return d128{}, false
 	}
@@ -209,7 +209,7 @@ func fixedPointTrigPi(fn trigPiFunction, neg bool, n unsignedInt128, k int, a in
 // len(o) words (at most 10) and at least 2^255, its relative error below 2^-rel.
 func trigPiOfWords(fn trigPiFunction, neg bool, o []uint64, sh int, rel int, rounding round, ctxnull *context) (d128, bool) {
 	// sin pi g = sn / 2^(192 + zs), vers pi g = vs / 2^192
-	var sn, vs fixedPoint192
+	var sn, vs fixedThreeWords
 	var zs int
 	top := len(o) - 1
 	for o[top] == 0 {
@@ -221,7 +221,7 @@ func trigPiOfWords(fn trigPiFunction, neg bool, o []uint64, sh int, rel int, rou
 		return fixedNudge(neg, unsignedInt128{lo: 1}, 0, false, rounding, ctxnull), true
 	}
 	if zg >= 13 { // g below 2^-12: t = pi g = T 2^(2 - zg), T = (pi/4) G in [0.39, 0.79)
-		var gw, t2 fixedPoint192
+		var gw, t2 fixedThreeWords
 		wordsShiftRight(gw[:], o, nbits-192) // G's 192 bits, low by below 1
 		t := fixedMultiply(&const_TRIG_PI_OVER_4, &gw)
 		tt := fixedSquare(&t) // t^2 = tt 2^(4 - 2 zg), 2 zg - 4 at least 22
@@ -235,7 +235,7 @@ func trigPiOfWords(fn trigPiFunction, neg bool, o []uint64, sh int, rel int, rou
 		var f [4]uint64
 		wordsShiftRight(f[:], o, sh-256) // g's 256 fraction bits
 		j := f[3] >> 54
-		h := fixedPoint192{f[1], f[2], f[3] & ((1 << 54) - 1)}
+		h := fixedThreeWords{f[1], f[2], f[3] & ((1 << 54) - 1)}
 		h4 := fixedShiftLeft2(h)
 		s := fixedMultiply(&const_TRIG_PI_OVER_4, &h4)
 		s2 := fixedSquare(&s)
@@ -262,9 +262,9 @@ func trigPiOfWords(fn trigPiFunction, neg bool, o []uint64, sh int, rel int, rou
 		return d128{}, false
 	}
 	// 1 - vers; for a g below about 2^-96 vers is 0 in 192 bits, and 1 - 2^-192 stands for 1
-	c := fixedPoint192{^uint64(0), ^uint64(0), ^uint64(0)}
+	c := fixedThreeWords{^uint64(0), ^uint64(0), ^uint64(0)}
 	if (vs[0] | vs[1] | vs[2]) != 0 {
-		zero := fixedPoint192{}
+		zero := fixedThreeWords{}
 		c = fixedSubtract(&zero, &vs)
 	}
 	switch fn {
@@ -286,7 +286,7 @@ func trigPiOfWords(fn trigPiFunction, neg bool, o []uint64, sh int, rel int, rou
 // rounded down, is odd: k from 1 to 34, c below 10^34.
 func fixedFractionOfTen(c unsignedInt128, k int) (unsignedInt128, bool) {
 	t := p10lo(min(k, 19))
-	q, r := divideUnsigned128ByPowerOfTenWord(c, min(k, 19))
+	q, r := unsignedDividePow10(c, min(k, 19))
 	if k <= 19 {
 		return unsignedInt128{lo: r}, (q.lo & 1) != 0
 	}
@@ -299,16 +299,16 @@ func fixedFractionOfTen(c unsignedInt128, k int) (unsignedInt128, bool) {
 
 // Ten-word numbers, least significant word first.
 
-// words10ShiftLeft1 (C's w10_shl1).
-func words10ShiftLeft1(r, a *[10]uint64) {
+// tenWordsShiftLeft1 (C's w10_shl1).
+func tenWordsShiftLeft1(r, a *[10]uint64) {
 	for i := 9; i > 0; i-- {
 		r[i] = (a[i] << 1) | (a[i-1] >> 63)
 	}
 	r[0] = a[0] << 1
 }
 
-// words10Less (C's w10_less).
-func words10Less(a, b *[10]uint64) bool {
+// tenWordsLess (C's w10_less).
+func tenWordsLess(a, b *[10]uint64) bool {
 	for i := 9; i >= 0; i-- {
 		if a[i] != b[i] {
 			return a[i] < b[i]
@@ -317,8 +317,8 @@ func words10Less(a, b *[10]uint64) bool {
 	return false
 }
 
-// words10Subtract (C's w10_sub).
-func words10Subtract(r, a, b *[10]uint64) {
+// tenWordsSubtract (C's w10_sub).
+func tenWordsSubtract(r, a, b *[10]uint64) {
 	var borrow uint64
 	for i := 0; i < 10; i++ {
 		r[i], borrow = bits.Sub64(a[i], b[i], borrow)
@@ -409,16 +409,16 @@ func fixedPointTrig(fn trigFunction, xneg bool, c unsignedInt128, q int, roundin
 	case const_TRIG_FUNCTION_COS:
 		neg = odd
 	}
-	words10ShiftLeft1(&n2, &n)
-	if words10Less(&d, &n2) { // f above 1/2: sin pi (1 - f) = sin pi f, cos and tan change sign
-		words10Subtract(&n, &d, &n)
-		words10ShiftLeft1(&n2, &n)
+	tenWordsShiftLeft1(&n2, &n)
+	if tenWordsLess(&d, &n2) { // f above 1/2: sin pi (1 - f) = sin pi f, cos and tan change sign
+		tenWordsSubtract(&n, &d, &n)
+		tenWordsShiftLeft1(&n2, &n)
 		if fn != const_TRIG_FUNCTION_SIN {
 			neg = !neg
 		}
 	}
-	words10ShiftLeft1(&n4, &n2)
-	near := !words10Less(&d, &n4) // f at most 1/4
+	tenWordsShiftLeft1(&n4, &n2)
+	near := !tenWordsLess(&d, &n4) // f at most 1/4
 	var kn trigPiFunction
 	switch fn {
 	case const_TRIG_FUNCTION_SIN:
@@ -440,7 +440,7 @@ func fixedPointTrig(fn trigFunction, xneg bool, c unsignedInt128, q int, roundin
 	if near {
 		return trigPiOfFraction(kn, neg, &n, 0, k, rounding, ctxnull)
 	}
-	words10Subtract(&g, &d, &n2) // 1/2 - f, times 2
+	tenWordsSubtract(&g, &d, &n2) // 1/2 - f, times 2
 	return trigPiOfFraction(kn, neg, &g, 1, k, rounding, ctxnull)
 }
 
@@ -479,7 +479,7 @@ const (
 
 // atanSeries (C's atanSeries): atan r = r - r r^2 (1/3 - r^2/5 + ...), from r and r^2, low
 // by below 4 last bits.
-func atanSeries(r, r2 fixedPoint192, terms int) fixedPoint192 {
+func atanSeries(r, r2 fixedThreeWords, terms int) fixedThreeWords {
 	p := const_TRIG_ODD_INV[terms]
 	for k := terms - 1; k >= 1; k-- {
 		t := fixedMultiply(&r2, &p)
@@ -490,7 +490,7 @@ func atanSeries(r, r2 fixedPoint192, terms int) fixedPoint192 {
 
 // decimalToBinary (C's decimalToBinary) returns c 10^q, c nonzero and q from -80 to 76, as
 // m 2^(e - 192), m's top bit set: within 2^-189 of it.
-func decimalToBinary(c unsignedInt128, q int) (m fixedPoint192, e int) {
+func decimalToBinary(c unsignedInt128, q int) (m fixedThreeWords, e int) {
 	if q < 0 { // c 10^q = p / 2^sh, p at least 2^255 (c at least 1, 10^q's words normalized)
 		var p [7]uint64
 		sh, top := wordsDecimal(&p, c, q), 6
@@ -502,7 +502,7 @@ func decimalToBinary(c unsignedInt128, q int) (m fixedPoint192, e int) {
 		return m, nbits - sh
 	}
 	if q == 0 && c.hi == 0 && c.lo == 1 { // 1, as atan's x
-		return fixedPoint192{0, 0, 1 << 63}, 1
+		return fixedThreeWords{0, 0, 1 << 63}, 1
 	}
 	var w [9]uint64 // the value is w / 2^192: three zero words, then c 10^q
 	t := powerOfTen128(min(q, 38))
@@ -527,18 +527,18 @@ func decimalToBinary(c unsignedInt128, q int) (m fixedPoint192, e int) {
 // beyond, from a rounded y or x), x in [1/4, 1/2) and y at most x, in 192 fraction bits:
 // j from the doubles of y/x, c = (2j + 1)/128 and atan(y/x) = atan c + atan r, r = (y - c
 // x)/(x + c y), |r| at most 1/128 and a little.
-func atanOfTable(y, x fixedPoint192) fixedPoint192 {
+func atanOfTable(y, x fixedThreeWords) fixedThreeWords {
 	t := (float64(y[2]) + float64(y[1])*0x1p-64) / (float64(x[2]) + float64(x[1])*0x1p-64)
 	j := uint(t * 64)
 	if j > 63 {
 		j = 63
 	}
-	c := fixedPoint192{0, 0, uint64(2*j+1) << 57}
+	c := fixedThreeWords{0, 0, uint64(2*j+1) << 57}
 	cx := fixedMultiply(&c, &x)
 	num := fixedSubtract(&y, &cx)
 	below := (num[2] >> 63) != 0 // y/x below c
 	if below {
-		zero := fixedPoint192{}
+		zero := fixedThreeWords{}
 		num = fixedSubtract(&zero, &num)
 	}
 	cy := fixedMultiply(&c, &y)
@@ -562,7 +562,7 @@ func atanOfTable(y, x fixedPoint192) fixedPoint192 {
 // x = xm 2^(ex - 192) and y = ym 2^(ey - 192) above 0, xm and ym with their top bits set,
 // each within 2^-186 of it; in radians, or divided by pi if pi; times 10^e10, with the
 // sign neg, rounded.
-func angleRound(pi, neg, left bool, ym fixedPoint192, ey int, xm fixedPoint192, ex int, e10 int, rounding round, ctxnull *context) (d128, bool) {
+func angleRound(pi, neg, left bool, ym fixedThreeWords, ey int, xm fixedThreeWords, ex int, e10 int, rounding round, ctxnull *context) (d128, bool) {
 	swap := ey > ex || (ey == ex && (ym[2] > xm[2] || (ym[2] == xm[2] && (ym[1] > xm[1] ||
 		(ym[1] == xm[1] && ym[0] > xm[0])))))
 	if swap { // the angle is pi/2 less atan(x/y)
@@ -571,8 +571,8 @@ func angleRound(pi, neg, left bool, ym fixedPoint192, ey int, xm fixedPoint192, 
 	}
 	d := ey - ex // y/x below 2^(d + 1)
 	var zt int
-	var phi fixedPoint192 // atan(y/x) = phi 2^-(192 + zt)
-	if d <= -12 {         // below 2^-11: the series alone, on y/x normalized
+	var phi fixedThreeWords // atan(y/x) = phi 2^-(192 + zt)
+	if d <= -12 {           // below 2^-11: the series alone, on y/x normalized
 		hr := halfReciprocal(xm)
 		t := fixedMultiply(&ym, &hr) // ym / (2 xm) in (1/4, 1)
 		s := 1
@@ -586,7 +586,7 @@ func angleRound(pi, neg, left bool, ym fixedPoint192, ey int, xm fixedPoint192, 
 		phi = atanOfTable(fixedShiftRight(ym, 1-d), fixedShiftRight(xm, 1))
 		zt = 0
 	}
-	var v fixedPoint192
+	var v fixedThreeWords
 	var sh int
 	if !swap && !left {
 		v = phi
@@ -604,7 +604,7 @@ func angleRound(pi, neg, left bool, ym fixedPoint192, ey int, xm fixedPoint192, 
 		sh = 190
 	}
 	if pi { // 1/pi in 192 bits, low by below 1
-		invPi := fixedPoint192{const_TRIG_INV_PI[5], const_TRIG_INV_PI[6], const_TRIG_INV_PI[7]}
+		invPi := fixedThreeWords{const_TRIG_INV_PI[5], const_TRIG_INV_PI[6], const_TRIG_INV_PI[7]}
 		v = fixedMultiply(&v, &invPi)
 	}
 	// Error. y/x is within 2^-185 of it (each part within 2^-186), and atan changes
@@ -628,19 +628,19 @@ func fixedPointAngle(pi, neg, left bool, yc, xc unsignedInt128, q int, e10 int, 
 // halfRootReciprocal (C's halfRootReciprocal) returns 1/(2 sqrt v) for v in [1/4, 1), in
 // (1/2, 1]: two Newton steps from a double, 53 -> 106 -> 212 bits, s += 2 s (1/4 - v s^2).
 // Within 4 last bits.
-func halfRootReciprocal(v fixedPoint192) fixedPoint192 {
+func halfRootReciprocal(v fixedThreeWords) fixedThreeWords {
 	y := 0.5 / math.Sqrt(float64(v[2])*0x1p-64+float64(v[1])*0x1p-128)
-	s := fixedPoint192{0, 0, ^uint64(0)}
+	s := fixedThreeWords{0, 0, ^uint64(0)}
 	if y < 1 {
 		s[2] = uint64(y * 0x1p64)
 	}
-	quarter := fixedPoint192{0, 0, 1 << 62}
+	quarter := fixedThreeWords{0, 0, 1 << 62}
 	for i := 0; i < 2; i++ {
 		ss := fixedSquare(&s)
 		vs := fixedMultiply(&v, &ss)
 		e := fixedSubtract(&vs, &quarter) // v s^2 - 1/4, small
 		if (e[2] >> 63) != 0 {
-			zero := fixedPoint192{}
+			zero := fixedThreeWords{}
 			ne := fixedSubtract(&zero, &e)
 			t := fixedShiftLeft1(fixedMultiply(&s, &ne))
 			s, _ = fixedAdd(&s, &t)
@@ -657,7 +657,7 @@ func halfRootReciprocal(v fixedPoint192) fixedPoint192 {
 func fixedPointArcSinCos(acos, pi, neg bool, c unsignedInt128, q int, rounding round, ctxnull *context) (d128, bool) {
 	am, ea := decimalToBinary(c, q)
 	// 1 - a^2 = vm 2^(ev - 192)
-	var vm fixedPoint192
+	var vm fixedThreeWords
 	var ev int
 	if q+digitLen_u128(c.lo, c.hi) == 0 { // a from 1/10 to 1: (1 - a)(1 + a), 1 - a exact
 		one := powerOfTen128(-q)
@@ -672,9 +672,9 @@ func fixedPointArcSinCos(acos, pi, neg bool, c unsignedInt128, q int, rounding r
 	} else { // a below 1/10, a^2 below 1/100; for an a below about 2^-96, a^2 is 0 in 192
 		// bits, and 1 - 2^-192 stands for 1
 		a2 := fixedShiftRight(fixedSquare(&am), -2*ea)
-		vm = fixedPoint192{^uint64(0), ^uint64(0), ^uint64(0)}
+		vm = fixedThreeWords{^uint64(0), ^uint64(0), ^uint64(0)}
 		if (a2[0] | a2[1] | a2[2]) != 0 {
-			zero := fixedPoint192{}
+			zero := fixedThreeWords{}
 			vm = fixedSubtract(&zero, &a2)
 		}
 		ev = 0

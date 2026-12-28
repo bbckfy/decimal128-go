@@ -183,7 +183,7 @@ func wholeNumber(c unsignedInt128, q int) (uint64, bool) {
 	}
 	for k := -q; k > 0; { // c / 10^-q, 19 digits at a time, while nothing is left over
 		step := min(k, 19)
-		quotient, r := divideUnsigned128ByPowerOfTenWord(c, step)
+		quotient, r := unsignedDividePow10(c, step)
 		if r != 0 {
 			return 0, false
 		}
@@ -324,7 +324,7 @@ func expMinusOneNear0(neg bool, p []uint64, sh int, guess int, rounding round, c
 		top--
 	}
 	cut := 64*top + bits.Len64(p[top]) - 192
-	var z, f fixedPoint192 // |u| = z / 2^(192 + g), and the same as a fraction
+	var z, f fixedThreeWords // |u| = z / 2^(192 + g), and the same as a fraction
 	wordsShiftRight(z[:], p, cut)
 	g := sh - cut - 192
 	wordsShiftRight(f[:], z[:], g)
@@ -340,7 +340,7 @@ func expMinusOneNear0(neg bool, p []uint64, sh int, guess int, rounding round, c
 	fh := fixedMultiply(&f, &h)
 	t := fixedMultiply(&z, &fh)
 	var carry uint64
-	var y fixedPoint192
+	var y fixedThreeWords
 	if neg {
 		y = fixedSubtract(&z, &t)
 	} else {
@@ -561,7 +561,7 @@ func fixedPointLog(x d128, base int, rounding round, ctxnull *context) (d128, bo
 	if e != 0 {
 		cf = shiftLeftUnsigned128(a.c, 128-e)
 	}
-	v := fixedPoint192{0, cf.lo, cf.hi}
+	v := fixedThreeWords{0, cf.lo, cf.hi}
 	var s [4]uint64
 	addMultiple(&s, &const_FIXED_LN10, 2, a.q)
 	addMultiple(&s, &const_FIXED_LN2, 0, e)
@@ -617,7 +617,7 @@ func fixedPointLogOnePlus(x d128, base int, rounding round, ctxnull *context) (d
 		top--
 	}
 	e := 64*top + bits.Len64(w[top]) - 1
-	var v fixedPoint192
+	var v fixedThreeWords
 	wide := [6]uint64{0, 0, 0, w[0], w[1], w[2]}
 	wordsShiftRight(v[:], wide[:], e)
 	var s [4]uint64

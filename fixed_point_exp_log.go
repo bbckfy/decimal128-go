@@ -8,21 +8,21 @@
 // decimal128-c-libbid 7180e91 (src/bid_fixed.h and src/bid_explog.h); only expFixed
 // differs: it returns the digits, the exponent and whether the fraction is above a half,
 // which the caller rounds, instead of a BID value. toFixed and fixedUnitOverTen (and
-// C's u128_divPow10, which is divideUnsigned128ByPowerOfTenWord here) are decimal128-c's.
+// C's u128_divPow10, which is unsignedDividePow10 here) are decimal128-c's.
 //
 // In Go: C's unsigned __int128 values are unsignedInt128 (two words), and its
-// wraparound arithmetic on them is spelled out with math/bits; a fixedPoint192 (C's F3)
+// wraparound arithmetic on them is spelled out with math/bits; a fixedThreeWords (C's F3)
 // is an array of three words.
 
 package decimal128
 
 import "math/bits"
 
-// A fixedPoint192 (C's F3) has 192 fraction bits unless said otherwise.
-type fixedPoint192 = [3]uint64
+// A fixedThreeWords (C's F3) has 192 fraction bits unless said otherwise.
+type fixedThreeWords = [3]uint64
 
-// multiplyAddAdd returns a * b + x + y, which always fits in 128 bits, as (hi, lo).
-func multiplyAddAdd(a, b, x, y uint64) (hi, lo uint64) {
+// multiplyAdd returns a * b + x + y, which always fits in 128 bits, as (hi, lo).
+func multiplyAdd(a, b, x, y uint64) (hi, lo uint64) {
 	hi, lo = bits.Mul64(a, b)
 	var c uint64
 	lo, c = bits.Add64(lo, x, 0)
@@ -53,14 +53,14 @@ func powerOfTwo128(k int) unsignedInt128 {
 }
 
 // fixedTop (C's f3_top) returns the top two words of p.
-func fixedTop(p *fixedPoint192) unsignedInt128 { return unsignedInt128{lo: p[1], hi: p[2]} }
+func fixedTop(p *fixedThreeWords) unsignedInt128 { return unsignedInt128{lo: p[1], hi: p[2]} }
 
 // fixedOf (C's f3_of) returns a in the top two words.
-func fixedOf(a unsignedInt128) fixedPoint192 { return fixedPoint192{0, a.lo, a.hi} }
+func fixedOf(a unsignedInt128) fixedThreeWords { return fixedThreeWords{0, a.lo, a.hi} }
 
 // fixedAdd (C's f3_add) returns a + b and the carry out.
-func fixedAdd(a, b *fixedPoint192) (fixedPoint192, uint64) {
-	var r fixedPoint192
+func fixedAdd(a, b *fixedThreeWords) (fixedThreeWords, uint64) {
+	var r fixedThreeWords
 	var c uint64
 	r[0], c = bits.Add64(a[0], b[0], 0)
 	r[1], c = bits.Add64(a[1], b[1], c)
@@ -69,8 +69,8 @@ func fixedAdd(a, b *fixedPoint192) (fixedPoint192, uint64) {
 }
 
 // fixedSubtract (C's f3_sub) returns a - b, modulo 2^192.
-func fixedSubtract(a, b *fixedPoint192) fixedPoint192 {
-	var r fixedPoint192
+func fixedSubtract(a, b *fixedThreeWords) fixedThreeWords {
+	var r fixedThreeWords
 	var c uint64
 	r[0], c = bits.Sub64(a[0], b[0], 0)
 	r[1], c = bits.Sub64(a[1], b[1], c)
@@ -79,29 +79,29 @@ func fixedSubtract(a, b *fixedPoint192) fixedPoint192 {
 }
 
 // fixedMultiply (C's f3_mul) returns the high 192 bits of a * b.
-func fixedMultiply(a, b *fixedPoint192) fixedPoint192 {
+func fixedMultiply(a, b *fixedThreeWords) fixedThreeWords {
 	t, _ := bits.Mul64(a[0], b[0])
-	c, r1 := multiplyAddAdd(a[0], b[1], t, 0)
-	r3, r2 := multiplyAddAdd(a[0], b[2], c, 0)
-	c, _ = multiplyAddAdd(a[1], b[0], r1, 0)
-	c, r2 = multiplyAddAdd(a[1], b[1], r2, c)
-	r4, r3 := multiplyAddAdd(a[1], b[2], r3, c)
-	c, _ = multiplyAddAdd(a[2], b[0], r2, 0)
-	c, r3 = multiplyAddAdd(a[2], b[1], r3, c)
-	hi, lo := multiplyAddAdd(a[2], b[2], r4, c)
-	return fixedPoint192{r3, lo, hi}
+	c, r1 := multiplyAdd(a[0], b[1], t, 0)
+	r3, r2 := multiplyAdd(a[0], b[2], c, 0)
+	c, _ = multiplyAdd(a[1], b[0], r1, 0)
+	c, r2 = multiplyAdd(a[1], b[1], r2, c)
+	r4, r3 := multiplyAdd(a[1], b[2], r3, c)
+	c, _ = multiplyAdd(a[2], b[0], r2, 0)
+	c, r3 = multiplyAdd(a[2], b[1], r3, c)
+	hi, lo := multiplyAdd(a[2], b[2], r4, c)
+	return fixedThreeWords{r3, lo, hi}
 }
 
 // fixedSquare (C's f3_sqr) returns the high 192 bits of a * a: the products of two
 // different words, doubled, and the squares of the words.
-func fixedSquare(a *fixedPoint192) fixedPoint192 {
+func fixedSquare(a *fixedThreeWords) fixedThreeWords {
 	h, c1 := bits.Mul64(a[0], a[1])
-	h, c2 := multiplyAddAdd(a[0], a[2], h, 0)
-	c4, c3 := multiplyAddAdd(a[1], a[2], h, 0)
+	h, c2 := multiplyAdd(a[0], a[2], h, 0)
+	c4, c3 := multiplyAdd(a[1], a[2], h, 0)
 	s0h, _ := bits.Mul64(a[0], a[0])
 	s1h, s1l := bits.Mul64(a[1], a[1])
 	s2h, s2l := bits.Mul64(a[2], a[2])
-	var r fixedPoint192
+	var r fixedThreeWords
 	_, c := bits.Add64(c1<<1, s0h, 0)
 	_, c = bits.Add64((c2<<1)|(c1>>63), s1l, c)
 	r[0], c = bits.Add64((c3<<1)|(c2>>63), s1h, c)
@@ -133,7 +133,7 @@ func wordsMultiply(r, a, b []uint64) {
 	for i, ai := range a {
 		var c uint64
 		for j, bj := range b {
-			c, r[i+j] = multiplyAddAdd(ai, bj, r[i+j], c)
+			c, r[i+j] = multiplyAdd(ai, bj, r[i+j], c)
 		}
 		r[i+len(b)] = c
 	}
@@ -149,7 +149,7 @@ func wordsSquare(r, a []uint64) {
 	for i := 0; i < n; i++ {
 		var c uint64
 		for j := i + 1; j < n; j++ {
-			c, r[i+j] = multiplyAddAdd(a[i], a[j], r[i+j], c)
+			c, r[i+j] = multiplyAdd(a[i], a[j], r[i+j], c)
 		}
 		r[i+n] = c
 	}
@@ -202,7 +202,7 @@ func wordsDecimal(p *[7]uint64, c unsignedInt128, q int) int {
 	var cw [3]uint64
 	var t uint64
 	t, cw[0] = bits.Mul64(c.lo, m)
-	cw[2], cw[1] = multiplyAddAdd(c.hi, m, t, 0)
+	cw[2], cw[1] = multiplyAdd(c.hi, m, t, 0)
 	wordsMultiply(p[:], cw[:], const_FIXED_P10[j][:])
 	return int(const_FIXED_P10_SHIFT[j])
 }
@@ -211,7 +211,7 @@ func wordsDecimal(p *[7]uint64, c unsignedInt128, q int) int {
 // fraction bits, its error is below 6 of the last, and it is 1 or a last bit less, to
 // 10. ok is false, never in practice, when r is not below ln 10 as computed. o's
 // fraction words are overwritten.
-func expCore(o *[5]uint64, neg bool) (y fixedPoint192, kOut int, ok bool) {
+func expCore(o *[5]uint64, neg bool) (y fixedThreeWords, kOut int, ok bool) {
 	f := o[:4]
 	whole := int64(o[4])
 	if neg { // x, rounded down
@@ -269,7 +269,7 @@ func expCore(o *[5]uint64, neg bool) (y fixedPoint192, kOut int, ok bool) {
 	if i1 > 9 {
 		return y, 0, false
 	}
-	s := fixedPoint192{r[1], r[2], r[3] & (1<<56 - 1)}
+	s := fixedThreeWords{r[1], r[2], r[3] & (1<<56 - 1)}
 	// e = e^s - 1 = s + s^2 (1/2! + s/3! + ... + s^18/20!). The high terms need 128 bits.
 	s2, h := unsignedInt128{lo: s[1], hi: s[2]}, fixedTop(&const_FIXED_FACT[20])
 	for n := 19; n >= 9; n-- {
@@ -316,10 +316,10 @@ func toFixed(o *[5]uint64, c unsignedInt128, q int) {
 func fixedUnitOverTen(m int) unsignedInt128 {
 	a := unsignedInt128{lo: ^uint64(0), hi: ^uint64(0)}
 	if m > 19 {
-		a, _ = divideUnsigned128ByPowerOfTenWord(a, 19)
+		a, _ = unsignedDividePow10(a, 19)
 		m -= 19
 	}
-	a, _ = divideUnsigned128ByPowerOfTenWord(a, m)
+	a, _ = unsignedDividePow10(a, m)
 	return a
 }
 
@@ -369,7 +369,7 @@ func expFixed(o *[5]uint64, neg bool, n int, less1 bool, window int) (z unsigned
 }
 
 // addFraction (C's addFraction) sets s += f.
-func addFraction(s *[4]uint64, f *fixedPoint192) {
+func addFraction(s *[4]uint64, f *fixedThreeWords) {
 	var b uint64
 	for i := 0; i < 3; i++ {
 		s[i], b = bits.Add64(s[i], f[i], b)
@@ -401,7 +401,7 @@ func addMultiple(s *[4]uint64, f *[4]uint64, whole uint64, k int) {
 
 // shrink (C's shrink) sets v = (1 + v) a / 2^bits - 1, exactly, with a / 2^bits just
 // above 1 / (1 + v).
-func shrink(v *fixedPoint192, a uint64, shift uint) {
+func shrink(v *fixedThreeWords, a uint64, shift uint) {
 	var w [4]uint64
 	aWords := [1]uint64{a}
 	wordsMultiply(w[:], aWords[:], v[:])
@@ -412,7 +412,7 @@ func shrink(v *fixedPoint192, a uint64, shift uint) {
 }
 
 // lnCore (C's lnCore) sets s += ln(1 + v), to within 3 last bits. It overwrites v.
-func lnCore(v *fixedPoint192, s *[4]uint64) {
+func lnCore(v *fixedThreeWords, s *[4]uint64) {
 	i := v[2] >> 61
 	addFraction(s, &const_LOG_T1[i])
 	shrink(v, uint64(const_LOG_A1[i]), 6)
@@ -449,7 +449,7 @@ func lnNear1(d unsignedInt128, q int, neg bool, m *[4]uint64) int {
 		top--
 	}
 	cut := 64*top + bits.Len64(p[top]) - 192
-	var z, f fixedPoint192 // |x - 1| = z / 2^(192 + g), and the same as a fraction
+	var z, f fixedThreeWords // |x - 1| = z / 2^(192 + g), and the same as a fraction
 	wordsShiftRight(z[:], p[:], cut)
 	g := sh - cut - 192
 	wordsShiftRight(f[:], z[:], g)
@@ -466,7 +466,7 @@ func lnNear1(d unsignedInt128, q int, neg bool, m *[4]uint64) int {
 	fh := fixedMultiply(&f, &h)
 	t := fixedMultiply(&z, &fh)
 	carry = 0
-	var y fixedPoint192
+	var y fixedThreeWords
 	if neg {
 		y, carry = fixedAdd(&z, &t)
 	} else {

@@ -413,7 +413,7 @@ func base2FloatTurns(bn int, c unsignedInt128, q int, plusHalf bool) (d base2Flo
 		t := p10lo(min(q, 19))
 		var carry uint64
 		for i := 0; i <= n; i++ {
-			carry, w[i] = multiplyAddAdd(w[i], t, carry, 0)
+			carry, w[i] = multiplyAdd(w[i], t, carry, 0)
 		}
 	}
 	if plusHalf {

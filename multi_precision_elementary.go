@@ -826,9 +826,9 @@ func divideUnsigned128ByWord(a unsignedInt128, d uint64) (unsignedInt128, uint64
 	return unsignedInt128{lo, hi}, r
 }
 
-// divideUnsigned128ByPowerOfTenWord (C's u128_divPow10) returns the quotient and
+// unsignedDividePow10 (C's u128_divPow10) returns the quotient and
 // remainder of a by 10^k, k from 0 to 19: reciprocal multiplies, no divide.
-func divideUnsigned128ByPowerOfTenWord(a unsignedInt128, k int) (unsignedInt128, uint64) {
+func unsignedDividePow10(a unsignedInt128, k int) (unsignedInt128, uint64) {
 	hi, r := udiv128Pow10(0, a.hi, k)
 	lo, r := udiv128Pow10(r, a.lo, k)
 	return unsignedInt128{lo, hi}, r
@@ -1917,7 +1917,7 @@ func divideUnsigned128ByPowerOfTen(a unsignedInt128, k int) (unsignedInt128, boo
 	for k > 0 {
 		j := min(k, 19)
 		var r uint64
-		a, r = divideUnsigned128ByPowerOfTenWord(a, j)
+		a, r = unsignedDividePow10(a, j)
 		exact = exact && r == 0
 		k -= j
 	}

@@ -110,19 +110,19 @@ func hypotRootExact(r *[3]uint64, n *[6]uint64) bool {
 			m[i] = (hi << bs) | (lo >> (64 - bs))
 		}
 	}
-	a := fixedPoint192{m[3], m[4], m[5]}
+	a := fixedThreeWords{m[3], m[4], m[5]}
 	// q = 1 / (2 sqrt a), in (1/2, 1]: from 50 bits by two Newton steps
 	d := 0.5 / math.Sqrt(float64(a[2])*0x1p-64)
-	q := fixedPoint192{0, 0, ^uint64(0)}
+	q := fixedThreeWords{0, 0, ^uint64(0)}
 	if !(d >= 0.99999999999999) {
 		q[2] = uint64(d * 0x1p64)
 	}
-	quarter := fixedPoint192{0, 0, uint64(1) << 62}
+	quarter := fixedThreeWords{0, 0, uint64(1) << 62}
 	for i := 0; i < 2; i++ {
 		qq := fixedSquare(&q)
 		u := fixedMultiply(&qq, &a) // near 1/4
 		low := u[2] < quarter[2]
-		var t fixedPoint192
+		var t fixedThreeWords
 		if low {
 			t = fixedSubtract(&quarter, &u)
 		} else {
@@ -223,7 +223,7 @@ func hypotFnzFnz(x, y d128, rounding round, ctxnull *context) d128 {
 		// Back to the exponent 10^low, or as near as 34 digits allow
 		z := unsignedInt128{lo: r[0], hi: r[1]}
 		for e < low {
-			q10, rem := divideUnsigned128ByPowerOfTenWord(z, 1)
+			q10, rem := unsignedDividePow10(z, 1)
 			if rem != 0 {
 				break
 			}

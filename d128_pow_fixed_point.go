@@ -54,7 +54,7 @@ func d128_powFixedPoint(x, y d128, rounding round, ctxnull *context) (d128, bool
 		e := bitLengthUnsigned128(c) - 1
 		// The fraction bits of c / 2^e, c's bits below its leading one, at the top of
 		// v[1 ... 2].
-		var v fixedPoint192
+		var v fixedThreeWords
 		if k := uint(128 - e); k < 128 { // k from 1 to 127
 			if k >= 64 {
 				v[2] = c.lo << (k - 64)
