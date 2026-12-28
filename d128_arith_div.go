@@ -56,9 +56,9 @@ func d128_divide_tte(x, y d128) d128 {
 	// leaves at the test of g.
 	if xhi == 0 {
 		tb := bits.TrailingZeros64(b)
-		fb, g := fives_64(b >> uint(tb))
+		fb, g := factorsOf5_64(b >> uint(tb))
 		if a%g == 0 {
-			fa := fivesUpTo_128(a, 0, fb)
+			fa := factorsOf5UpTo_128(a, 0, fb)
 			j := max(tb-bits.TrailingZeros64(a), fb-fa, 0)
 			if j <= 19 {
 				if hi, lo := bits.Mul64(a, uint64(pow10_128_dw0(j))); hi == 0 {
@@ -159,12 +159,12 @@ func d128_divide_tte(x, y d128) d128 {
 		// least power for which b divides x * 10^j (see the one-word test above):
 		// one exact division by 10^(k - j).
 		tb := bits.TrailingZeros64(b)
-		fb, _ := fives_64(b >> uint(tb))
+		fb, _ := factorsOf5_64(b >> uint(tb))
 		tx := bits.TrailingZeros64(a)
 		if a == 0 {
 			tx = 64 + bits.TrailingZeros64(xhi)
 		}
-		j := max(tb-tx, fb-fivesUpTo_128(a, xhi, fb), 0)
+		j := max(tb-tx, fb-factorsOf5UpTo_128(a, xhi, fb), 0)
 		q0, q1 = divExactPow10_128(q0, q1, k-j)
 		e = exp - j
 	} else if rem == 0 && b&1 == 0 {
@@ -308,8 +308,8 @@ func divideSlow_tte(x, y d128) d128 {
 		if ty >= 64 {
 			yol, yoh = yhi>>uint(ty-64), 0
 		}
-		fy := fivesUpTo_128(yol, yoh, 64)
-		j := max(ty-tx, fy-fivesUpTo_128(a, xhi, fy), 0)
+		fy := factorsOf5UpTo_128(yol, yoh, 64)
+		j := max(ty-tx, fy-factorsOf5UpTo_128(a, xhi, fy), 0)
 		q0, q1 = divExactPow10_128(q0, q1, k-j)
 		e2 = exp - j
 	} else if remLo|remHi == 0 && b&1 == 0 {
@@ -699,10 +699,10 @@ func remainderNearFnzFnz(x, y d128) d128 {
 	return remResult(d128_signFlag(x), e, r)
 }
 
-// fives_64 returns how many times 5 divides n (n != 0) and n without those
+// factorsOf5_64 returns how many times 5 divides n (n != 0) and n without those
 // factors. n is a multiple of 5 exactly when n times the inverse of 5 modulo 2^64
 // is at most floor((2^64 - 1) / 5), and that product is then n / 5.
-func fives_64(n uint64) (int, uint64) {
+func factorsOf5_64(n uint64) (int, uint64) {
 	c := 0
 	for {
 		m := n * 0xCCCCCCCCCCCCCCCD
@@ -713,9 +713,9 @@ func fives_64(n uint64) (int, uint64) {
 	}
 }
 
-// fivesUpTo_128 returns how many times 5 divides (hi:lo), which is not zero, up
-// to limit: the 128-bit form of fives_64's test.
-func fivesUpTo_128(lo, hi uint64, limit int) int {
+// factorsOf5UpTo_128 returns how many times 5 divides (hi:lo), which is not zero, up
+// to limit: the 128-bit form of factorsOf5_64's test.
+func factorsOf5UpTo_128(lo, hi uint64, limit int) int {
 	c := 0
 	for c < limit {
 		// m = (hi:lo) * (2^128 inverse of 5), modulo 2^128.
