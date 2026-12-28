@@ -20,8 +20,8 @@ import "math/bits"
 
 const (
 	// The exact path keeps c^|n| whole when it fits in this many bits (16 words).
-	exactPowerMaxBits  = 1024
-	exactPowerMaxWords = exactPowerMaxBits / 64
+	exactPowerMaxBits     = 1024
+	exactPowerMaxU64Count = exactPowerMaxBits / 64
 
 	// The digits the exact path hands to the rounding: the format's 34 and 3 more, as
 	// the multiple-precision path does, so a nonzero remainder below them only needs
@@ -29,8 +29,8 @@ const (
 	exactPowerKeptDigits = 37
 )
 
-// trimmedWords returns words without its leading zero words.
-func trimmedWords(words []uint64) []uint64 {
+// trimmedU64Array returns words without its leading zero words.
+func trimmedU64Array(words []uint64) []uint64 {
 	count := len(words)
 	for count > 0 && words[count-1] == 0 {
 		count--
@@ -38,17 +38,17 @@ func trimmedWords(words []uint64) []uint64 {
 	return words[:count]
 }
 
-// wordStringBitLength returns the bit length of the integer words.
-func wordStringBitLength(words []uint64) int {
+// u64StringBitLength returns the bit length of the integer words.
+func u64StringBitLength(words []uint64) int {
 	if len(words) == 0 {
 		return 0
 	}
 	return 64*(len(words)-1) + bits.Len64(words[len(words)-1])
 }
 
-// multiplyWordStrings sets product (room for len(a) + len(b) words) to a * b and
+// multiplyU64Strings sets product (room for len(a) + len(b) words) to a * b and
 // returns it without leading zero words.
-func multiplyWordStrings(product, a, b []uint64) []uint64 {
+func multiplyU64Strings(product, a, b []uint64) []uint64 {
 	product = product[:len(a)+len(b)]
 	clear(product)
 	for i, ai := range a {
@@ -63,12 +63,12 @@ func multiplyWordStrings(product, a, b []uint64) []uint64 {
 		}
 		product[i+len(b)] = carry
 	}
-	return trimmedWords(product)
+	return trimmedU64Array(product)
 }
 
-// multiplyWordStringBySmall multiplies words[:count] (room for one more word) by
+// multiplyU64StringBySmall multiplies words[:count] (room for one more word) by
 // factor in place and returns the new count.
-func multiplyWordStringBySmall(words []uint64, count int, factor uint64) int {
+func multiplyU64StringBySmall(words []uint64, count int, factor uint64) int {
 	var carry uint64
 	for i := 0; i < count; i++ {
 		high, low := bits.Mul64(words[i], factor)
@@ -77,39 +77,39 @@ func multiplyWordStringBySmall(words []uint64, count int, factor uint64) int {
 		carry = high + carryLo
 	}
 	words[count] = carry
-	return len(trimmedWords(words[:count+1]))
+	return len(trimmedU64Array(words[:count+1]))
 }
 
-// powerOfTenWords sets words (room for wordStringMaxWords) to 10^digits and returns
+// powerOfTenU64String sets words (room for u64StringMaxCount) to 10^digits and returns
 // it.
-func powerOfTenWords(words []uint64, digits int) []uint64 {
+func powerOfTenU64String(words []uint64, digits int) []uint64 {
 	words[0] = 1
 	count := 1
 	for ; digits >= 19; digits -= 19 {
-		count = multiplyWordStringBySmall(words, count, p10lo(19))
+		count = multiplyU64StringBySmall(words, count, p10lo(19))
 	}
 	if digits > 0 {
-		count = multiplyWordStringBySmall(words, count, p10lo(digits))
+		count = multiplyU64StringBySmall(words, count, p10lo(digits))
 	}
 	return words[:count]
 }
 
-// exactCoefficientPower sets power (room for 2 * exactPowerMaxWords words) to
+// exactCoefficientPower sets power (room for 2 * exactPowerMaxU64Count words) to
 // coefficient^count, by squaring and multiplying, and returns it. The caller has
 // checked that the power fits in exactPowerMaxBits.
 func exactCoefficientPower(power, coefficient []uint64, count uint64) []uint64 {
-	var first, second [2 * exactPowerMaxWords]uint64
+	var first, second [2 * exactPowerMaxU64Count]uint64
 	current, next := first[:], second[:]
-	currentWords := current[:copy(current, coefficient)]
+	currentU64Count := current[:copy(current, coefficient)]
 	for bit := bits.Len64(count) - 2; bit >= 0; bit-- {
-		currentWords = multiplyWordStrings(next, currentWords, currentWords)
+		currentU64Count = multiplyU64Strings(next, currentU64Count, currentU64Count)
 		current, next = next, current
 		if (count>>uint(bit))&1 != 0 {
-			currentWords = multiplyWordStrings(next, currentWords, coefficient)
+			currentU64Count = multiplyU64Strings(next, currentU64Count, coefficient)
 			current, next = next, current
 		}
 	}
-	return power[:copy(power, currentWords)]
+	return power[:copy(power, currentU64Count)]
 }
 
 // decimalDigitsAtMost returns a lower bound on the number of decimal digits of a
@@ -135,25 +135,25 @@ func pownByExactPower(x d128, n int, rounding round, ctxnull *context) (d128, bo
 		coefficient[0], coefficient[1] = low, high
 		exponent++
 	}
-	coefficientWords := 1
+	coefficientU64Count := 1
 	if coefficient[1] != 0 {
-		coefficientWords = 2
+		coefficientU64Count = 2
 	}
 	count := uint64(n)
 	if n < 0 {
 		count = -count
 	}
-	coefficientBits := wordStringBitLength(coefficient[:coefficientWords])
+	coefficientBits := u64StringBitLength(coefficient[:coefficientU64Count])
 	// count first: with a 64-bit n the product could wrap.
 	if count > exactPowerMaxBits || uint64(coefficientBits)*count > exactPowerMaxBits {
 		return d128{}, false
 	}
 	negative := d128_signFlag(x) && n&1 != 0
-	var powerStore [2*exactPowerMaxWords + 1]uint64
-	power := exactCoefficientPower(powerStore[:], coefficient[:coefficientWords], count)
-	powerBits := wordStringBitLength(power)
+	var powerStore [2*exactPowerMaxU64Count + 1]uint64
+	power := exactCoefficientPower(powerStore[:], coefficient[:coefficientU64Count], count)
+	powerBits := u64StringBitLength(power)
 	powerExponent := int64(exponent) * int64(count)
-	var kept [wordStringMaxWords]uint64
+	var kept [u64StringMaxCount]uint64
 	var keptExponent int64
 	var remainderNonzero bool
 	if n > 0 {
@@ -162,17 +162,17 @@ func pownByExactPower(x d128, n int, rounding round, ctxnull *context) (d128, bo
 		}
 		// Drop all but the first 37 or 38 digits: power / 10^dropped.
 		dropped := decimalDigitsAtMost(powerBits) - exactPowerKeptDigits
-		var tenStore [wordStringMaxWords]uint64
-		tenToDropped := powerOfTenWords(tenStore[:], dropped)
-		remainderNonzero = divideWordStrings(kept[:], power, tenToDropped)
+		var tenStore [u64StringMaxCount]uint64
+		tenToDropped := powerOfTenU64String(tenStore[:], dropped)
+		remainderNonzero = divideU64Strings(kept[:], power, tenToDropped)
 		keptExponent = powerExponent + int64(dropped)
 	} else {
 		// 1 / (power * 10^powerExponent) = (10^scale / power) * 10^(-scale -
 		// powerExponent), with scale such that the quotient has 36 or 37 digits.
 		scale := decimalDigitsAtMost(powerBits) + exactPowerKeptDigits - 1
-		var tenStore [wordStringMaxWords]uint64
-		tenToScale := powerOfTenWords(tenStore[:], scale)
-		remainderNonzero = divideWordStrings(kept[:], tenToScale, power)
+		var tenStore [u64StringMaxCount]uint64
+		tenToScale := powerOfTenU64String(tenStore[:], scale)
+		remainderNonzero = divideU64Strings(kept[:], tenToScale, power)
 		keptExponent = -int64(scale) - powerExponent
 	}
 	if !remainderNonzero {

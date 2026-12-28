@@ -202,12 +202,12 @@ func fixedPointTrigPi(fn trigPiFunction, neg bool, n unsignedInt128, k int, a in
 	}
 	var o [7]uint64
 	sh := ofDecimal_u64Array(&o, n, -k) + a // g = o / 2^sh, o at least 2^255
-	return trigPiOfWords(fn, neg, o[:], sh, 250, rounding, ctxnull)
+	return trigPiOfU64Array(fn, neg, o[:], sh, 250, rounding, ctxnull)
 }
 
-// trigPiOfWords (C's trigPiOfWords) returns fn of pi g, g = o / 2^sh in (0, 1/4], o of
+// trigPiOfU64Array (C's trigPiOfU64Array) returns fn of pi g, g = o / 2^sh in (0, 1/4], o of
 // len(o) words (at most 10) and at least 2^255, its relative error below 2^-rel.
-func trigPiOfWords(fn trigPiFunction, neg bool, o []uint64, sh int, rel int, rounding round, ctxnull *context) (d128, bool) {
+func trigPiOfU64Array(fn trigPiFunction, neg bool, o []uint64, sh int, rel int, rounding round, ctxnull *context) (d128, bool) {
 	// sin pi g = sn / 2^(192 + zs), vers pi g = vs / 2^192
 	var sn, vs fixed192
 	var zs int
@@ -345,7 +345,7 @@ func trigPiOfFraction(fn trigPiFunction, neg bool, g *[10]uint64, a int, k int, 
 	var a4 [4]uint64
 	shr_u64Array(a4[:], g[:], nbits-256) // the top 256 bits, low by below 2^-255 of them
 	if k == 0 {
-		return trigPiOfWords(fn, neg, a4[:], 768+a-nbits, rel, rounding, ctxnull)
+		return trigPiOfU64Array(fn, neg, a4[:], 768+a-nbits, rel, rounding, ctxnull)
 	}
 	j := (15 + k) >> 4
 	m := [1]uint64{p10lo(16*j - k)}
@@ -353,7 +353,7 @@ func trigPiOfFraction(fn trigPiFunction, neg bool, g *[10]uint64, a int, k int, 
 	var o [9]uint64
 	mul_u64Array(t5[:], a4[:], m[:])
 	mul_u64Array(o[:], t5[:], const_FIXED_P10[j][:])
-	return trigPiOfWords(fn, neg, o[:], int(const_FIXED_P10_SHIFT[j])+768+a-nbits, rel, rounding, ctxnull)
+	return trigPiOfU64Array(fn, neg, o[:], int(const_FIXED_P10_SHIFT[j])+768+a-nbits, rel, rounding, ctxnull)
 }
 
 // fixedPointTrig (C's fixedPointTrig) returns sin, cos or tan of x = (-1)^xneg c 10^q,

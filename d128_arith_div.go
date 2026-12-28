@@ -36,7 +36,7 @@ func d128_divide_tte(x, y d128) d128 {
 	}
 	signBit := (x.ubdHi64 ^ y.ubdHi64) & (1 << 49) // the quotient's sign, at bit 49
 	exp := d128_qExp(x) - d128_qExp(y)             // the preferred exponent
-	db := digitLen_word(b)
+	db := digitLen_u64(b)
 
 	if b == uint64(pow10_128_dw0(db-1)) {
 		// A power of ten.
@@ -81,7 +81,7 @@ func d128_divide_tte(x, y d128) d128 {
 	if xhi == 0 {
 		// One-word dividend: whichever coefficient is shorter is scaled by the
 		// difference in digits, the other by 10^0.
-		e := db - digitLen_word(a)
+		e := db - digitLen_u64(a)
 		// max(e, 0) and max(-e, 0) by masks: the sign of e varies with the data,
 		// and Go compiles the clamps to branches.
 		ea, eb := e&^(e>>63), -e&^(-e>>63)
@@ -324,10 +324,10 @@ func divideSlow_tte(x, y d128) d128 {
 	return d128{ubdLo64: int64(q0), ubdHi64: int64(e2)<<50 | signBit | int64(q1)}
 }
 
-// digitLen_word is the number of decimal digits of c (0 for 0): the estimate from
+// digitLen_u64 is the number of decimal digits of c (0 for 0): the estimate from
 // the bit length is the count or one short, and it is short exactly when
 // c - 10^t does not borrow.
-func digitLen_word(c uint64) int {
+func digitLen_u64(c uint64) int {
 	t := (bits.Len64(c) * 1233) >> 12
 	_, b := bits.Sub64(c, uint64(pow10_128_dw0(t)), 0)
 	return t + 1 - int(b)

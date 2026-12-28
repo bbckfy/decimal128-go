@@ -71,5 +71,5 @@ func sqrtMagnitudeFnz_ctxnull(x d128, rounding round, ctxnull *context) d128 {
 // this holds exactly when its root reduces to <=34 significant digits.
 func isMultipleOfPow10_4(s u256) bool {
 	w := [4]uint64{uint64(s.dw0), uint64(s.dw1), uint64(s.dw2), uint64(s.dw3)}
-	return wordsRemPow10(w[:], 4) == 0
+	return u64ArrayRemPow10(w[:], 4) == 0
 }

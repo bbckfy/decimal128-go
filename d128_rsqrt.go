@@ -52,9 +52,9 @@ func d128_rSqrt_rnd_ctxnull(x d128, rounding round, ctxnull *context) d128 {
 	return d128_zero(false, 0) // rSqrt(+inf) = +0, no exception
 }
 
-// rSqrtWordCount (C's wordCount) returns the number of words of w up to its top nonzero
+// rSqrtU64Count (C's wordCount) returns the number of words of w up to its top nonzero
 // one (at least one).
-func rSqrtWordCount(w []uint64) int {
+func rSqrtU64Count(w []uint64) int {
 	n := len(w)
 	for n > 1 && w[n-1] == 0 {
 		n--
@@ -65,7 +65,7 @@ func rSqrtWordCount(w []uint64) int {
 // rSqrtMultipleOfPow10 (C's multipleOfPow10) reports whether w is a multiple of 10^k, k
 // at most 19.
 func rSqrtMultipleOfPow10(w []uint64, k int) bool {
-	return wordsRemPow10(w, k) == 0
+	return u64ArrayRemPow10(w, k) == 0
 }
 
 func rSqrtFnz(x d128, rounding round, ctxnull *context) d128 {
@@ -88,10 +88,10 @@ func rSqrtFnz(x d128, rounding round, ctxnull *context) d128 {
 	t1[0], t1[1], t1[2], t1[3] = pow10_4(m1)
 	t2[0], t2[1], t2[2], t2[3] = pow10_4(m2)
 	mul_u64Array(n[:], t1[:], t2[:])
-	nn, nc := rSqrtWordCount(n[:]), rSqrtWordCount(c[:])
+	nn, nc := rSqrtU64Count(n[:]), rSqrtU64Count(c[:])
 	// R = floor(N / c), below 10^76 < 2^253, and whether anything is left over.
-	var quotient [wordStringMaxWords]uint64
-	fraction := divideWordStrings(quotient[:], n[:nn], c[:nc])
+	var quotient [u64StringMaxCount]uint64
+	fraction := divideU64Strings(quotient[:], n[:nn], c[:nc])
 	r := [4]uint64{quotient[0], quotient[1], quotient[2], quotient[3]}
 	sU := isqrtFloor(u256{int64(r[0]), int64(r[1]), int64(r[2]), int64(r[3])}) // s^2 <= R < (s + 1)^2
 	s := [4]uint64{uint64(sU.dw0), uint64(sU.dw1), uint64(sU.dw2), uint64(sU.dw3)}

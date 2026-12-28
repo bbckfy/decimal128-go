@@ -44,7 +44,7 @@ func cmp754Signaling(x, y d128) comparison754 {
 
 // Whether x and y are both finite with one-word coefficients: their high words hold
 // only the exponent and the sign. An infinity or a NaN has bits set there.
-func bothOneWord(x, y d128) bool {
+func both_coeff64(x, y d128) bool {
 	return ((x.ubdHi64 | y.ubdHi64) & ((1 << 49) - 1)) == 0
 }
 
@@ -84,7 +84,7 @@ func cmp754Slow(x, y d128) comparison754 {
 	if sameHi64_coeff64(x, y) {
 		return cmp_sameHi64(x, y)
 	}
-	if bothOneWord(x, y) {
+	if both_coeff64(x, y) {
 		xNegative := int(x.ubdHi64>>49) & 1
 		yNegative := int(y.ubdHi64>>49) & 1
 		if x.ubdLo64 == 0 || y.ubdLo64 == 0 || xNegative != yNegative {
@@ -138,12 +138,12 @@ func cmp754Slow(x, y d128) comparison754 {
 // with one-word coefficients is decided before the call, the rest past it. The test
 // and the call do not both fit Go's inlining budget, so the test is the slow
 // function's first (see cmp754Slow) and this wrapper is the call.
-func cmp754QuietWithWordPath(x, y d128) comparison754 {
+func cmp754QuietWithCoeff64Path(x, y d128) comparison754 {
 	return cmp754Slow(x, y)
 }
 
 // The signaling core for the entries without a context, as the quiet one.
-func cmp754SignalingWithWordPath(x, y d128) comparison754 {
+func cmp754SignalingWithCoeff64Path(x, y d128) comparison754 {
 	return cmp754Slow(x, y)
 }
 
@@ -151,12 +151,12 @@ func cmp754SignalingWithWordPath(x, y d128) comparison754 {
 
 // IEEE 754 quiet compare. Returns a `CMP754_*` code; NaN operands yield
 // `CMP754_UNORDERED`.
-func d128_cmp754Quiet(x, y d128) comparison754 { return cmp754QuietWithWordPath(x, y) }
+func d128_cmp754Quiet(x, y d128) comparison754 { return cmp754QuietWithCoeff64Path(x, y) }
 
 // IEEE 754 signaling compare. As `d128_cmp754Quiet`, but signals invalid on any
 // NaN. Returns a `CMP754_*` code.
 func d128_cmp754Signaling(x, y d128) comparison754 {
-	return cmp754SignalingWithWordPath(x, y)
+	return cmp754SignalingWithCoeff64Path(x, y)
 }
 
 // Magnitude compare of two finite-nonzero values: -1 / 0 / +1. Shared with the
@@ -219,93 +219,93 @@ func eExpFnz(qExp, digitLen int) int {
 // comparison fewer keeps them, and Decimal128's methods over them, inside Go's
 // inlining budget.
 
-func d128_isEqual(x, y d128) bool { return cmp754QuietWithWordPath(x, y) == const_CMP754_EQ }
+func d128_isEqual(x, y d128) bool { return cmp754QuietWithCoeff64Path(x, y) == const_CMP754_EQ }
 func d128_isNotEqual(x, y d128) bool {
-	return cmp754QuietWithWordPath(x, y) != const_CMP754_EQ
+	return cmp754QuietWithCoeff64Path(x, y) != const_CMP754_EQ
 }
-func d128_isLess(x, y d128) bool { return cmp754QuietWithWordPath(x, y) == const_CMP754_LT }
+func d128_isLess(x, y d128) bool { return cmp754QuietWithCoeff64Path(x, y) == const_CMP754_LT }
 
 func d128_isLessEqual(x, y d128) bool {
-	return cmp754QuietWithWordPath(x, y) <= const_CMP754_EQ // LT or EQ
+	return cmp754QuietWithCoeff64Path(x, y) <= const_CMP754_EQ // LT or EQ
 }
 func d128_isGreater(x, y d128) bool {
-	return cmp754QuietWithWordPath(x, y) == const_CMP754_GT
+	return cmp754QuietWithCoeff64Path(x, y) == const_CMP754_GT
 }
 
 func d128_isGreaterEqual(x, y d128) bool {
-	return uint(cmp754QuietWithWordPath(x, y)-const_CMP754_EQ) <= 1 // EQ or GT
+	return uint(cmp754QuietWithCoeff64Path(x, y)-const_CMP754_EQ) <= 1 // EQ or GT
 }
 func d128_isUnordered(x, y d128) bool {
-	return cmp754QuietWithWordPath(x, y) == const_CMP754_UNORDERED
+	return cmp754QuietWithCoeff64Path(x, y) == const_CMP754_UNORDERED
 }
 func d128_isOrdered(x, y d128) bool {
-	return cmp754QuietWithWordPath(x, y) != const_CMP754_UNORDERED
+	return cmp754QuietWithCoeff64Path(x, y) != const_CMP754_UNORDERED
 }
 
 // `not(x > y)` -- true when `x <= y` or unordered. Distinct from
 // `isLessEqual` because NaN cases differ: this returns true on
 // unordered, the other false.
 func d128_isNotGreater(x, y d128) bool {
-	return cmp754QuietWithWordPath(x, y) != const_CMP754_GT
+	return cmp754QuietWithCoeff64Path(x, y) != const_CMP754_GT
 }
 
 // `not(x < y)` -- true when `x >= y` or unordered.
 func d128_isNotLess(x, y d128) bool {
-	return cmp754QuietWithWordPath(x, y) != const_CMP754_LT
+	return cmp754QuietWithCoeff64Path(x, y) != const_CMP754_LT
 }
 
 // True when `x > y` or unordered.
 func d128_isGreaterUnordered(x, y d128) bool {
-	return cmp754QuietWithWordPath(x, y) >= const_CMP754_GT // GT or UNORDERED
+	return cmp754QuietWithCoeff64Path(x, y) >= const_CMP754_GT // GT or UNORDERED
 }
 
 // True when `x < y` or unordered.
 func d128_isLessUnordered(x, y d128) bool {
-	return uint(cmp754QuietWithWordPath(x, y)-const_CMP754_EQ) > 1 // LT or UNORDERED
+	return uint(cmp754QuietWithCoeff64Path(x, y)-const_CMP754_EQ) > 1 // LT or UNORDERED
 }
 
 // --- signaling Boolean predicates (11) — quiet-path no-op, same values ---
 
 func d128_isEqualSignaling(x, y d128) bool {
-	return cmp754SignalingWithWordPath(x, y) == const_CMP754_EQ
+	return cmp754SignalingWithCoeff64Path(x, y) == const_CMP754_EQ
 }
 func d128_isNotEqualSignaling(x, y d128) bool {
-	return cmp754SignalingWithWordPath(x, y) != const_CMP754_EQ
+	return cmp754SignalingWithCoeff64Path(x, y) != const_CMP754_EQ
 }
 func d128_isLessSignaling(x, y d128) bool {
-	return cmp754SignalingWithWordPath(x, y) == const_CMP754_LT
+	return cmp754SignalingWithCoeff64Path(x, y) == const_CMP754_LT
 }
 
 func d128_isLessEqualSignaling(x, y d128) bool {
-	r := cmp754SignalingWithWordPath(x, y)
+	r := cmp754SignalingWithCoeff64Path(x, y)
 	return r == const_CMP754_LT || r == const_CMP754_EQ
 }
 func d128_isGreaterSignaling(x, y d128) bool {
-	return cmp754SignalingWithWordPath(x, y) == const_CMP754_GT
+	return cmp754SignalingWithCoeff64Path(x, y) == const_CMP754_GT
 }
 
 func d128_isGreaterEqualSignaling(x, y d128) bool {
-	r := cmp754SignalingWithWordPath(x, y)
+	r := cmp754SignalingWithCoeff64Path(x, y)
 	return r == const_CMP754_GT || r == const_CMP754_EQ
 }
 func d128_isUnorderedSignaling(x, y d128) bool {
-	return cmp754SignalingWithWordPath(x, y) == const_CMP754_UNORDERED
+	return cmp754SignalingWithCoeff64Path(x, y) == const_CMP754_UNORDERED
 }
 func d128_isOrderedSignaling(x, y d128) bool {
-	return cmp754SignalingWithWordPath(x, y) != const_CMP754_UNORDERED
+	return cmp754SignalingWithCoeff64Path(x, y) != const_CMP754_UNORDERED
 }
 func d128_isNotGreaterSignaling(x, y d128) bool {
-	return cmp754SignalingWithWordPath(x, y) != const_CMP754_GT
+	return cmp754SignalingWithCoeff64Path(x, y) != const_CMP754_GT
 }
 func d128_isNotLessSignaling(x, y d128) bool {
-	return cmp754SignalingWithWordPath(x, y) != const_CMP754_LT
+	return cmp754SignalingWithCoeff64Path(x, y) != const_CMP754_LT
 }
 func d128_isGreaterUnorderedSignaling(x, y d128) bool {
-	r := cmp754SignalingWithWordPath(x, y)
+	r := cmp754SignalingWithCoeff64Path(x, y)
 	return r == const_CMP754_GT || r == const_CMP754_UNORDERED
 }
 func d128_isLessUnorderedSignaling(x, y d128) bool {
-	r := cmp754SignalingWithWordPath(x, y)
+	r := cmp754SignalingWithCoeff64Path(x, y)
 	return r == const_CMP754_LT || r == const_CMP754_UNORDERED
 }
 

@@ -685,16 +685,16 @@ func divideFloats(a *wordArena, n int, x, y multiWordFloat) multiWordFloat {
 	return z
 }
 
-// wordStringMaxWords is the most words divideWordStrings takes in its dividend or its
+// u64StringMaxCount is the most words divideU64Strings takes in its dividend or its
 // divisor.
-const wordStringMaxWords = 24
+const u64StringMaxCount = 24
 
-// divideWordStrings sets quotient to floor(dividend / divisor), where both are
+// divideU64Strings sets quotient to floor(dividend / divisor), where both are
 // unsigned integers stored as words, least significant first, and returns whether the
 // remainder is nonzero. divisor's top word is not zero, len(divisor) <= len(dividend)
-// <= wordStringMaxWords, and quotient has room for len(dividend) - len(divisor) + 2
+// <= u64StringMaxCount, and quotient has room for len(dividend) - len(divisor) + 2
 // words, the top ones zero.
-func divideWordStrings(quotient, dividend, divisor []uint64) bool {
+func divideU64Strings(quotient, dividend, divisor []uint64) bool {
 	dividendCount, divisorCount := len(dividend), len(divisor)
 	if divisorCount == 1 {
 		// One word: the reciprocal division (divideByReciprocal) on the divisor shifted
@@ -722,8 +722,8 @@ func divideWordStrings(quotient, dividend, divisor []uint64) bool {
 	}
 	// Knuth's algorithm D (divideWords) on the operands shifted so that the divisor's
 	// top bit is set, with a zero word on top of the dividend.
-	var shiftedDivisor [wordStringMaxWords]uint64
-	var shiftedDividend [wordStringMaxWords + 2]uint64
+	var shiftedDivisor [u64StringMaxCount]uint64
+	var shiftedDividend [u64StringMaxCount + 2]uint64
 	shift := uint(bits.LeadingZeros64(divisor[divisorCount-1]))
 	for i := divisorCount - 1; i >= 0; i-- {
 		var below uint64
