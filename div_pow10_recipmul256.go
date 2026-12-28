@@ -91,7 +91,7 @@ func rmp10_256_dw2(k int) int64 { return const_RMP10_256_M[(k<<2)|2] }
 func rmp10_256_dw3(k int) int64 { return const_RMP10_256_M[(k<<2)|3] }
 
 // True iff any of the low `n` bits (0 <= n < 256) of x are set.
-func lowBitsNonZero_256(d0, d1, d2, d3 int64, n int) bool {
+func loBitsNonZero_256(d0, d1, d2, d3 int64, n int) bool {
 	if n <= 0 {
 		return false
 	}
@@ -134,7 +134,7 @@ func divPow10_q128res_256_recipmul(x u256, pow10 int) quot128Residue {
 
 	// Strip k-1 low bits (the 2^(k-1) factor of 10^k); track them as sticky.
 	a := shr_256_256(x.dw0, x.dw1, x.dw2, x.dw3, sh)
-	stickyAlfa := lowBitsNonZero_256(x.dw0, x.dw1, x.dw2, x.dw3, sh)
+	stickyAlfa := loBitsNonZero_256(x.dw0, x.dw1, x.dw2, x.dw3, sh)
 
 	// P = A * M  (512-bit), M = m3:m2:m1:m0.
 	pLo, pHi := mul512_256x256(
@@ -149,9 +149,9 @@ func divPow10_q128res_256_recipmul(x u256, pow10 int) quot128Residue {
 	// stickyBeta = (P mod 2^S) >= M, without a 512-bit compare:
 	//   low s256 bits of pHi nonzero  ->  fraction >= 2^256 > M
 	//   else compare the low 256 bits (pLo) against M (= m3:m2:m1:m0).
-	highFrac := lowBitsNonZero_256(pHi.dw0, pHi.dw1, pHi.dw2, pHi.dw3, s256)
+	hiFrac := loBitsNonZero_256(pHi.dw0, pHi.dw1, pHi.dw2, pHi.dw3, s256)
 	pLoGeM := cmp_int_256x256(pLo.dw0, pLo.dw1, pLo.dw2, pLo.dw3, m0, m1, m2, m3) >= 0
-	sticky := stickyAlfa || highFrac || pLoGeM
+	sticky := stickyAlfa || hiFrac || pLoGeM
 
 	res := const_RESIDUE_EXACT
 	if roundBit && sticky {

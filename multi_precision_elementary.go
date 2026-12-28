@@ -2003,11 +2003,11 @@ func powerOfTwoExponent(c unsignedInt128, e int) (int, bool) {
 	if c.lo == 0 {
 		hiMinus--
 	}
-	lowPowerOfTwo := c.lo == 0
+	loPowerOfTwo := c.lo == 0
 	if c.hi == 0 {
-		lowPowerOfTwo = c.lo&(c.lo-1) == 0
+		loPowerOfTwo = c.lo&(c.lo-1) == 0
 	}
-	if e == 0 && c.hi&hiMinus == 0 && lowPowerOfTwo {
+	if e == 0 && c.hi&hiMinus == 0 && loPowerOfTwo {
 		return bitLengthUnsigned128(c) - 1, true
 	}
 	if e < 0 && -e <= 55 { // 2^e = 5^-e * 10^e
@@ -2046,15 +2046,15 @@ func multiPrecisionLogOnePlus128(x unpackedDecimal, base int) unroundedResult {
 			if b.lo == 0 {
 				bhiMinus--
 			}
-			lowPowerOfTwo := b.lo == 0
+			loPowerOfTwo := b.lo == 0
 			if b.hi == 0 {
-				lowPowerOfTwo = b.lo&(b.lo-1) == 0
+				loPowerOfTwo = b.lo&(b.lo-1) == 0
 			}
 			switch {
 			case base == 10:
 				exact = isOneUnsigned128(b) // 10^eb, eb not 0 as x is not 0
 				k = int64(eb)
-			case eb == 0 && !isOneUnsigned128(b) && b.hi&bhiMinus == 0 && lowPowerOfTwo:
+			case eb == 0 && !isOneUnsigned128(b) && b.hi&bhiMinus == 0 && loPowerOfTwo:
 				exact = true // 2^k, k > 0
 				k = int64(bitLengthUnsigned128(b) - 1)
 			case eb < 0 && -eb <= 55:

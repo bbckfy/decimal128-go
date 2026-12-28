@@ -55,11 +55,11 @@ func multiplyWordStrings(product, a, b []uint64) []uint64 {
 		var carry uint64
 		for j, bj := range b {
 			high, low := bits.Mul64(ai, bj)
-			var carryLow, carrySum uint64
-			low, carryLow = bits.Add64(low, product[i+j], 0)
+			var carryLo, carrySum uint64
+			low, carryLo = bits.Add64(low, product[i+j], 0)
 			low, carrySum = bits.Add64(low, carry, 0)
 			product[i+j] = low
-			carry = high + carryLow + carrySum
+			carry = high + carryLo + carrySum
 		}
 		product[i+len(b)] = carry
 	}
@@ -72,9 +72,9 @@ func multiplyWordStringBySmall(words []uint64, count int, factor uint64) int {
 	var carry uint64
 	for i := 0; i < count; i++ {
 		high, low := bits.Mul64(words[i], factor)
-		var carryLow uint64
-		words[i], carryLow = bits.Add64(low, carry, 0)
-		carry = high + carryLow
+		var carryLo uint64
+		words[i], carryLo = bits.Add64(low, carry, 0)
+		carry = high + carryLo
 	}
 	words[count] = carry
 	return len(trimmedWords(words[:count+1]))

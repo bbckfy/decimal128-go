@@ -79,8 +79,8 @@ func divPow10_q128res_128_recipmul(xDw0, xDw1 int64, pow10 int) quot128Residue {
 	if s128 > 0 {
 		one := shl_128_128(1, 0, s128)
 		fracMask := sub_128_128x128(one.dw0, one.dw1, 1, 0)
-		highFrac := and_128_128x128(pHi.dw0, pHi.dw1, fracMask.dw0, fracMask.dw1)
-		stickyBeta = !isZero_bool_128(highFrac.dw0, highFrac.dw1)
+		hiFrac := and_128_128x128(pHi.dw0, pHi.dw1, fracMask.dw0, fracMask.dw1)
+		stickyBeta = !isZero_bool_128(hiFrac.dw0, hiFrac.dw1)
 	}
 	if !stickyBeta && cmp_int_128x128(pLo.dw0, pLo.dw1, mDw0, mDw1) >= 0 {
 		stickyBeta = true

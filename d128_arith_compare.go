@@ -50,14 +50,14 @@ func bothOneWord(x, y d128) bool {
 
 // Whether x and y have equal high words that hold no coefficient bits (the test of
 // d128_add_tte's inline entry): finite, one-word, the same sign and exponent.
-func sameHighWordOneWord(x, y d128) bool {
+func sameHi64_coeff64(x, y d128) bool {
 	return ((x.ubdHi64 ^ y.ubdHi64) | (x.ubdHi64 << 15)) == 0
 }
 
 // The comparison code for x and y whose high words are equal and hold no coefficient
 // bits: the same sign and exponent, one-word coefficients. The coefficients compare
 // as they are, reversed for a negative sign (two zeros of one sign are equal).
-func cmpSameHighWord(x, y d128) comparison754 {
+func cmp_sameHi64(x, y d128) comparison754 {
 	_, below := bits.Sub64(uint64(x.ubdLo64), uint64(y.ubdLo64), 0)
 	_, above := bits.Sub64(uint64(y.ubdLo64), uint64(x.ubdLo64), 0)
 	negative := int(x.ubdHi64>>49) & 1
@@ -81,8 +81,8 @@ func cmpSameHighWord(x, y d128) comparison754 {
 //
 //go:noinline
 func cmp754Slow(x, y d128) comparison754 {
-	if sameHighWordOneWord(x, y) {
-		return cmpSameHighWord(x, y)
+	if sameHi64_coeff64(x, y) {
+		return cmp_sameHi64(x, y)
 	}
 	if bothOneWord(x, y) {
 		xNegative := int(x.ubdHi64>>49) & 1

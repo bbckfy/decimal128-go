@@ -122,12 +122,12 @@ func mul_fixed128(a, b fixed128) fixed128 {
 	// m = ph + xl + yl, below 3 * 2^64
 	m0, c0 := bits.Add64(ph, xl, 0)
 	_, c1 := bits.Add64(m0, yl, 0)
-	mHigh := c0 + c1
+	mHi := c0 + c1
 	hi, lo := bits.Mul64(a.hi, b.hi)
 	r := unsignedInt128{lo, hi}
 	r = add128Wrapping(r, unsignedInt128{lo: xh})
 	r = add128Wrapping(r, unsignedInt128{lo: yh})
-	return add128Wrapping(r, unsignedInt128{lo: mHigh})
+	return add128Wrapping(r, unsignedInt128{lo: mHi})
 }
 
 // mul_u64Array (C's mul_u64Array) sets r[0 : len(a)+len(b)] to a * b.
