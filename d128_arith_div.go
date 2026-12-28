@@ -28,7 +28,7 @@ import "math/bits"
 //     on arm64.
 func d128_divide_tte(x, y d128) d128 {
 	a, xhi, b := uint64(x.ubdLo64), uint64(d128_hi49(x)), uint64(y.ubdLo64)
-	if !bothFinite(x, y) || d128_hi49(y) != 0 || b == 0 || a|xhi == 0 {
+	if !d128_bothFinite(x, y) || d128_hi49(y) != 0 || b == 0 || a|xhi == 0 {
 		return divideSlow_tte(x, y)
 	}
 	signBit := (x.ubdHi64 ^ y.ubdHi64) & (1 << 49) // the quotient's sign, at bit 49
@@ -186,7 +186,7 @@ func d128_divide_tte(x, y d128) d128 {
 // WD 13.9 -> 15.0 ns, PT 2.48 -> 2.70).
 func divideSlow_tte(x, y d128) d128 {
 	a, xhi, b, yhi := uint64(x.ubdLo64), uint64(d128_hi49(x)), uint64(y.ubdLo64), uint64(d128_hi49(y))
-	if !bothFinite(x, y) || yhi == 0 || a|xhi == 0 {
+	if !d128_bothFinite(x, y) || yhi == 0 || a|xhi == 0 {
 		return d128_divide_rnd_ctxnull(x, y, const_ROUND_TIES_TO_EVEN, nil)
 	}
 	signBit := (x.ubdHi64 ^ y.ubdHi64) & (1 << 49)
@@ -360,7 +360,7 @@ func d128_divide_rnd_ctxnull(x, y d128, rounding round, ctxnull *context) d128 {
 		return round05Up_finish_ctxnull(t, tz.flags, ctxnull)
 	}
 	resultSign := d128_signFlag(x) != d128_signFlag(y)
-	if bothFinite(x, y) {
+	if d128_bothFinite(x, y) {
 		if d128_isNotZER(x) && d128_isNotZER(y) {
 			return divFnzFnz_rnd_ctx(x, y, resultSign, rounding, ctxnull)
 		}
@@ -393,7 +393,7 @@ func d128_remainderTrunc_ctx(x, y d128, ctx *context) d128 {
 }
 
 func d128_remainderTrunc_ctxnull(x, y d128, ctxnull *context) d128 {
-	if bothFinite(x, y) {
+	if d128_bothFinite(x, y) {
 		if d128_isNotZER(x) && d128_isNotZER(y) {
 			return remainderTruncFnzFnz(x, y)
 		}
@@ -417,7 +417,7 @@ func d128_remainderNear_ctx(x, y d128, ctx *context) d128 {
 }
 
 func d128_remainderNear_ctxnull(x, y d128, ctxnull *context) d128 {
-	if bothFinite(x, y) {
+	if d128_bothFinite(x, y) {
 		if d128_isNotZER(x) && d128_isNotZER(y) {
 			return remainderNearFnzFnz(x, y)
 		}
@@ -436,7 +436,7 @@ func d128_remainderNear_ctxnull(x, y d128, ctxnull *context) d128 {
 }
 
 func d128_divideInteger_ctxnull(x, y d128, ctxnull *context) d128 {
-	if bothFinite(x, y) {
+	if d128_bothFinite(x, y) {
 		if d128_isNotZER(x) && d128_isNotZER(y) {
 			return divIntFnzFnz_rnd_ctx(x, y, ctxnull)
 		}

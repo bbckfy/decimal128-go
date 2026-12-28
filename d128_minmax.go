@@ -102,7 +102,7 @@ func propagateNAN(x, y d128) d128 {
 // Treats +0 == -0. Cohort differences yield 0.
 func compareNumericSigned(x, y d128) int {
 	verify("", func() bool { return !d128_isNAN(x) && !d128_isNAN(y) })
-	if bothFinite(x, y) {
+	if d128_bothFinite(x, y) {
 		if d128_isZER(x) && d128_isZER(y) {
 			return 0
 		}

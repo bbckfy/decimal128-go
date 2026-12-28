@@ -131,7 +131,7 @@ func d128_isNormal(x d128) bool {
 // Whether x is a canonical encoding (IEEE 754-2019 Section 3.5.2).
 func d128_isCanonical(x d128) bool { return true }
 
-func bothFinite(x, y d128) bool { return d128_isFIN(x) && d128_isFIN(y) }
+func d128_bothFinite(x, y d128) bool { return d128_isFIN(x) && d128_isFIN(y) }
 
 // --- IEEE 754-2019 §5.7.2 class codes (matching Intel bid128_class 0-9) ---
 

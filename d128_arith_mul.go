@@ -34,7 +34,7 @@ func d128_multiply_tte(x, y d128) d128 {
 		// The sign is the XOR of the operands' sign bits (bit 49), taken in place.
 		return d128{ubdLo64: prod.dw0, ubdHi64: int64(prodQExp)<<50 | (x.ubdHi64^y.ubdHi64)&(1<<49) | prod.dw1}
 	}
-	if !bothFinite(x, y) {
+	if !d128_bothFinite(x, y) {
 		return d128_multiply_slow_rnd_ctxnull(x, y, const_ROUND_TIES_TO_EVEN, nil)
 	}
 	signBit := (x.ubdHi64 ^ y.ubdHi64) & (1 << 49) // the product's sign, at bit 49
@@ -210,7 +210,7 @@ func d128_multiply_slow_rnd_ctxnull(x, y d128, rounding round, ctxnull *context)
 		lo := prod.lo()
 		return d128Pack(prodSignFlag, prodQExp, lo.dw0, lo.dw1)
 	}
-	if bothFinite(x, y) {
+	if d128_bothFinite(x, y) {
 		// Reuse prod computed above: the finite×finite slow path is just
 		// "finalize the 256-bit product". Recomputing it in a mulFnzFnz helper
 		// would be a redundant 128×128→256 multiply on every full-width multiply.

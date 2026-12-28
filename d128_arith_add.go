@@ -94,7 +94,7 @@ func d128_add_tte(x, y d128) d128 {
 			}
 		}
 	}
-	if bothFinite(x, y) {
+	if d128_bothFinite(x, y) {
 		// Coefficients of up to two words, exponents close enough that the one
 		// with the larger exponent, scaled to the other's, still has at most 34
 		// digits: the sum or difference is exact at the smaller exponent, the

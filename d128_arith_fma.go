@@ -57,7 +57,7 @@ func d128_fma_rnd_ctxnull(x, y, a d128, rounding round, ctxnull *context) d128 {
 func d128_fma_tte(x, y, a d128) d128 {
 	xl, xh, yl, yh := uint64(x.ubdLo64), uint64(d128_hi49(x)), uint64(y.ubdLo64), uint64(d128_hi49(y))
 	al, ah := uint64(a.ubdLo64), uint64(d128_hi49(a))
-	if !bothFinite(x, y) || !d128_isFIN(a) || xl|xh == 0 || yl|yh == 0 || al|ah == 0 {
+	if !d128_bothFinite(x, y) || !d128_isFIN(a) || xl|xh == 0 || yl|yh == 0 || al|ah == 0 {
 		return d128_fma_rnd_ctxnull(x, y, a, const_ROUND_TIES_TO_EVEN, nil)
 	}
 	// The product, four words.

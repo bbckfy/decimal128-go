@@ -15,7 +15,7 @@ import "math/bits"
 // IEEE 754 quiet compare core. NaN operands yield `.unordered`.
 // Signaling NaNs do not signal under `Quiet` (flags discarded).
 func comparePartialQuiet754(x, y d128) comparison754 {
-	if bothFinite(x, y) {
+	if d128_bothFinite(x, y) {
 		return compareFinFin(x, y)
 	}
 	if d128_isNAN(x) || d128_isNAN(y) {
@@ -27,7 +27,7 @@ func comparePartialQuiet754(x, y d128) comparison754 {
 // IEEE 754 signaling compare core. Same as `comparePartialQuiet754` but signals
 // invalid on any NaN (quiet or signaling). Under `Quiet`, signaling is a no-op.
 func comparePartialSignaling754(x, y d128) comparison754 {
-	if bothFinite(x, y) {
+	if d128_bothFinite(x, y) {
 		return compareFinFin(x, y)
 	}
 	if d128_isNAN(x) || d128_isNAN(y) {
@@ -122,7 +122,7 @@ func comparePartial754Slow(x, y d128) comparison754 {
 	// pair makes no call more than it did before the word path: Go does not inline
 	// comparePartialQuiet754 (cost 283) into this function. Without a context the
 	// quiet and signaling compares do the same (signalInvalidCompare_quiet is empty).
-	if bothFinite(x, y) {
+	if d128_bothFinite(x, y) {
 		return compareFinFin(x, y)
 	}
 	if d128_isNAN(x) || d128_isNAN(y) {
@@ -307,7 +307,7 @@ func d128_isLessUnorderedSignaling(x, y d128) bool {
 }
 
 func compareFinFin(x, y d128) comparison754 {
-	verify("", func() bool { return bothFinite(x, y) })
+	verify("", func() bool { return d128_bothFinite(x, y) })
 	if d128_isZER(x) {
 		if d128_isZER(y) {
 			return const_CMP754_EQ
@@ -368,7 +368,7 @@ func compareNonFinite(x, y d128) comparison754 {
 // --- context-aware cores ---
 
 func comparePartialQuiet754_ctx(x, y d128, ctx *context) comparison754 {
-	if bothFinite(x, y) {
+	if d128_bothFinite(x, y) {
 		return compareFinFin(x, y)
 	}
 	if d128_isNAN(x) || d128_isNAN(y) {
@@ -381,7 +381,7 @@ func comparePartialQuiet754_ctx(x, y d128, ctx *context) comparison754 {
 }
 
 func comparePartialSignaling754_ctx(x, y d128, ctx *context) comparison754 {
-	if bothFinite(x, y) {
+	if d128_bothFinite(x, y) {
 		return compareFinFin(x, y)
 	}
 	if d128_isNAN(x) || d128_isNAN(y) {
