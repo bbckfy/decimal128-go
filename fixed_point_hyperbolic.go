@@ -54,7 +54,7 @@ func roundValue(v base2Float, window int, neg bool, rounding round, ctxnull *con
 
 // lnOfValue (C's lnOfValue) sets s = ln v, for v at least 1: 192 fraction bits and a
 // whole word.
-func lnOfValue(v base2Float, s *[4]uint64) {
+func lnOfValue(s *[4]uint64, v base2Float) {
 	// v = 2^(e - 1) (1 + f), f being the 192 bits after the first
 	f := fixed192{(v.w[1] << 1) | (v.w[0] >> 63), (v.w[2] << 1) | (v.w[1] >> 63), (v.w[3] << 1) | (v.w[2] >> 63)}
 	s[0], s[1], s[2], s[3] = 0, 0, 0, 0
@@ -64,7 +64,7 @@ func lnOfValue(v base2Float, s *[4]uint64) {
 
 // lnOfTwice (C's lnOfTwice) sets s = ln 2|x| for |x| = c 10^q at least 10^30, which is
 // asinh |x| and acosh |x| but for 1/(4x^2), below 2^-199.
-func lnOfTwice(c unsignedInt128, q int, s *[4]uint64) {
+func lnOfTwice(s *[4]uint64, c unsignedInt128, q int) {
 	var e int
 	if c.hi != 0 {
 		e = 64 + bits.Len64(c.hi) - 1
@@ -243,7 +243,7 @@ func lnBased(fn hyperbolicFunction, neg bool, c unsignedInt128, q int, rounding 
 	sci := q + digitLen_u128(c.lo, c.hi) - 1
 	var s [4]uint64
 	if sci >= 30 { // asinh or acosh: ln 2|x|
-		lnOfTwice(c, q, &s)
+		lnOfTwice(&s, c, q)
 		return hyperbolicRoundLog(&s, false, neg, rounding, ctxnull)
 	}
 	x, one := decimalValue(c, q), base2FloatOf(4, 1)
@@ -251,7 +251,7 @@ func lnBased(fn hyperbolicFunction, neg bool, c unsignedInt128, q int, rounding 
 		return nearZero(fn, neg, x, rounding, ctxnull)
 	}
 	if fn == const_HYPERBOLIC_FUNCTION_ASINH {
-		lnOfValue(base2FloatAdd(4, x, base2FloatSqrt(4, base2FloatAdd(4, base2FloatSquare(4, x), one))), &s) // ln(|x| + sqrt(x^2 + 1))
+		lnOfValue(&s, base2FloatAdd(4, x, base2FloatSqrt(4, base2FloatAdd(4, base2FloatSquare(4, x), one)))) // ln(|x| + sqrt(x^2 + 1))
 		return hyperbolicRoundLog(&s, false, neg, rounding, ctxnull)
 	}
 	// |x - 1|, exactly when q is from -34 to 0
@@ -273,10 +273,10 @@ func lnBased(fn hyperbolicFunction, neg bool, c unsignedInt128, q int, rounding 
 		return roundValue(base2FloatScale(base2FloatMul(4, y, asinhOverX(half)), 1), 130, false, rounding, ctxnull)
 	}
 	if fn == const_HYPERBOLIC_FUNCTION_ACOSH { // ln(1 + d + sqrt(d (d + 2))), d = x - 1
-		lnOfValue(base2FloatAdd(4, one, base2FloatAdd(4, less, base2FloatSqrt(4, base2FloatMul(4, less, base2FloatAdd(4, less, base2FloatOf(4, 2)))))), &s)
+		lnOfValue(&s, base2FloatAdd(4, one, base2FloatAdd(4, less, base2FloatSqrt(4, base2FloatMul(4, less, base2FloatAdd(4, less, base2FloatOf(4, 2)))))))
 		return hyperbolicRoundLog(&s, false, false, rounding, ctxnull)
 	}
-	lnOfValue(base2FloatDiv(4, base2FloatAdd(4, one, x), less), &s) // atanh: ln((1 + |x|) / (1 - |x|)) / 2
+	lnOfValue(&s, base2FloatDiv(4, base2FloatAdd(4, one, x), less)) // atanh: ln((1 + |x|) / (1 - |x|)) / 2
 	return hyperbolicRoundLog(&s, true, neg, rounding, ctxnull)
 }
 

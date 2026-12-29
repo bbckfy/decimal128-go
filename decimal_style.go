@@ -67,15 +67,15 @@ func (d Decimal128) Append(b []byte, style Style) []byte {
 		out := b[start : start+const_FORMAT_INTO_ROOM]
 		var n int
 		if eightDigitRange(d.core, int(style)) {
-			n = renderDecimal8Digits(d.core, unsafe.Pointer(unsafe.SliceData(out)))
+			n = renderDecimal8Digits(unsafe.Pointer(unsafe.SliceData(out)), d.core)
 		} else if sixteenDigitIntegerRange(d.core, int(style)) {
-			n = renderInteger16Digits(d.core, unsafe.Pointer(unsafe.SliceData(out)))
+			n = renderInteger16Digits(unsafe.Pointer(unsafe.SliceData(out)), d.core)
 		} else {
-			n = renderDecimalGeneral(d.core, int(style), out)
+			n = renderDecimalGeneral(out, d.core, int(style))
 		}
 		return b[:start+n]
 	}
 	var scratch [const_FORMAT_INTO_ROOM]byte
-	n := d128_formatInto(d.core, int(style), scratch[:])
+	n := d128_formatInto(scratch[:], d.core, int(style))
 	return append(b, scratch[:n]...)
 }

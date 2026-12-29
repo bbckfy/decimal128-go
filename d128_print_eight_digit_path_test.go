@@ -37,7 +37,7 @@ func TestFormat8DigitPathMatchesGeneralWriter(t *testing.T) {
 						for i := range buf {
 							buf[i] = 'x'
 						}
-						n := d128_formatInto(x, style, buf[at:])
+						n := d128_formatInto(buf[at:], x, style)
 						if string(buf[at:at+n]) != want {
 							t.Fatalf("d128_formatInto(%dE%d, neg %v, style %d) at %d = %q, want %q", c, qExp, neg, style, at, buf[at:at+n], want)
 						}

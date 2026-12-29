@@ -49,7 +49,7 @@ func d128_powFixedPoint(x, y d128, rounding round, ctxnull *context) (d128, bool
 	}
 	if isBelow128(d, unsignedInt128{lo: unit.lo>>16 | unit.hi<<48, hi: unit.hi >> 16}) {
 		lneg = isBelow128(c, unit)
-		shift = lnNear1(d, q, lneg, &m)
+		shift = lnNear1(&m, d, q, lneg)
 	} else {
 		e := bitLengthUnsigned128(c) - 1
 		// The fraction bits of c / 2^e, c's bits below its leading one, at the top of

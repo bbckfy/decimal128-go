@@ -1034,11 +1034,11 @@ func checkFormat(c *rosettaCase, style int) (outcome, string) {
 func formatCheckedInto(x d128, style int) string {
 	got := d128_format(x, style)
 	var buf [const_FORMAT_INTO_ROOM + 3]byte
-	n := d128_formatInto(x, style, buf[:const_FORMAT_INTO_ROOM])
+	n := d128_formatInto(buf[:const_FORMAT_INTO_ROOM], x, style)
 	if string(buf[:n]) != got {
 		return "INTO-MISMATCH:" + got
 	}
-	n = d128_formatInto(x, style, buf[3:])
+	n = d128_formatInto(buf[3:], x, style)
 	if string(buf[3:3+n]) != got {
 		return "INTO-MISMATCH:" + got
 	}

@@ -31,14 +31,14 @@ func readByte(p unsafe.Pointer, off int) byte {
 	return *(*byte)(unsafe.Pointer(uintptr(p) + uintptr(off)))
 }
 
-func uIntToASCII(digitPrintCount, u int, ascii unsafe.Pointer, off int) {
+func uIntToASCII(ascii unsafe.Pointer, off, digitPrintCount, u int) {
 	verify("", func() bool { return u >= 0 })
-	u64ToASCII(digitPrintCount, int64(u), ascii, off)
+	u64ToASCII(ascii, off, digitPrintCount, int64(u))
 }
 
 // Render the low `digitPrintCount` decimal digits of `value` into `ascii`
 // starting at `off`. Returns `digitPrintCount`.
-func u64ToASCII(digitPrintCount int, value int64, ascii unsafe.Pointer, off int) {
+func u64ToASCII(ascii unsafe.Pointer, off, digitPrintCount int, value int64) {
 	digitsRemaining := digitPrintCount
 	ich := off + digitsRemaining
 	t := value
@@ -46,18 +46,18 @@ func u64ToASCII(digitPrintCount int, value int64, ascii unsafe.Pointer, off int)
 		q := ushr_64_64(umulHi_64_64x64(t, const_M_U64_DIV_1E8), const_S_U64_DIV_1E8_HI)
 		r := t - (q * const_DIVISOR_1E8)
 		t = q
-		render8DigitsBeforeIndex(r, ascii, ich)
+		render8DigitsBeforeIndex(ascii, ich, r)
 		ich -= 8
 		digitsRemaining -= 8
 	}
 	if digitsRemaining > 0 {
-		renderTailDigitsBeforeIndex(digitsRemaining, t, ascii, ich)
+		renderTailDigitsBeforeIndex(ascii, ich, digitsRemaining, t)
 	}
 }
 
 // Render the low `digitPrintCount` decimal digits of `value` into `ascii`
 // starting at `off`. Returns `digitPrintCount`.
-func renderU128(digitPrintCount int, value u128, ascii unsafe.Pointer, off int) {
+func renderU128(ascii unsafe.Pointer, off, digitPrintCount int, value u128) {
 	hi := value.dw1
 	lo := value.dw0
 	ich := off + digitPrintCount
@@ -77,7 +77,7 @@ func renderU128(digitPrintCount int, value u128, ascii unsafe.Pointer, off int) 
 
 		lo = (q1 << 32) + q0
 		hi = q2
-		render8DigitsBeforeIndex(r0, ascii, ich)
+		render8DigitsBeforeIndex(ascii, ich, r0)
 		ich -= 8
 		remainingDigitCount -= 8
 	}
@@ -85,25 +85,25 @@ func renderU128(digitPrintCount int, value u128, ascii unsafe.Pointer, off int) 
 		q := ushr_64_64(umulHi_64_64x64(lo, const_M_U64_DIV_1E8), const_S_U64_DIV_1E8_HI)
 		r := lo - (q * const_DIVISOR_1E8)
 		lo = q
-		render8DigitsBeforeIndex(r, ascii, ich)
+		render8DigitsBeforeIndex(ascii, ich, r)
 		ich -= 8
 		remainingDigitCount -= 8
 	}
 	if remainingDigitCount > 0 {
-		renderTailDigitsBeforeIndex(remainingDigitCount, lo, ascii, ich)
+		renderTailDigitsBeforeIndex(ascii, ich, remainingDigitCount, lo)
 	}
 }
 
 // Writes the 8 ASCII digits of dw < 1e8 to ascii[offMaxx-8 .. offMaxx-1]: two
 // storeAscii4Digits stores.
-func render8DigitsBeforeIndex(dw int64, ascii unsafe.Pointer, offMaxx int) {
+func render8DigitsBeforeIndex(ascii unsafe.Pointer, offMaxx int, dw int64) {
 	abcd := ushr_64_64(umulHi_64_64x64(dw, const_M_U64_DIV_1E4), const_S_U64_DIV_1E4_HI)
 	efgh := dw - (abcd * 10000)
 	storeAscii4Digits(ascii, offMaxx-8, uint64(abcd))
 	storeAscii4Digits(ascii, offMaxx-4, uint64(efgh))
 }
 
-func renderTailDigitsBeforeIndex(renderDigitCount int, value int64, ascii unsafe.Pointer, offMaxx int) {
+func renderTailDigitsBeforeIndex(ascii unsafe.Pointer, offMaxx, renderDigitCount int, value int64) {
 	t := value
 	remainingDigitCount := renderDigitCount
 	ib := offMaxx

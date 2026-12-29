@@ -200,7 +200,7 @@ func sixteenDigitIntegerRange(x d128, formatStyle int) bool {
 
 // renderInteger16Digits is d128_formatInto's 16-digit integer path, a leaf: it writes to
 // p, which has 64 bytes of room.
-func renderInteger16Digits(x d128, p unsafe.Pointer) int {
+func renderInteger16Digits(p unsafe.Pointer, x d128) int {
 	s := uint(boolToInt64(d128_signFlag(x)))
 	c := uint64(x.ubdLo64)
 	hi := uint64(umulHi_64_64x64(int64(c), const_M_U64_DIV_1E8)) >> const_S_U64_DIV_1E8_HI
@@ -386,7 +386,7 @@ func toNonFiniteString(x d128) string {
 		i += 1
 		writeByte(ascii, i, ascii_N)
 		i += 1
-		renderU128(digitLen, nanPayload, ascii, i)
+		renderU128(ascii, i, digitLen, nanPayload)
 	})
 }
 
@@ -451,7 +451,7 @@ func putIntegerText(ascii unsafe.Pointer, sign bool, coeff u128, digitLen int) i
 	if sign {
 		writeByte(ascii, 0, ascii_minus)
 	}
-	renderU128(digitLen, coeff, ascii, signLen)
+	renderU128(ascii, signLen, digitLen, coeff)
 	return signLen + digitLen
 }
 
@@ -487,12 +487,12 @@ func putDecimalPointText(ascii unsafe.Pointer, sign bool, qExp int, coeff u128, 
 			writeByte(ascii, idx, ascii_0)
 			idx += 1
 		}
-		renderU128(digitLen, coeff, ascii, signLen+leadingZeroCount+1)
+		renderU128(ascii, signLen+leadingZeroCount+1, digitLen, coeff)
 		return totalLen
 	}
 
 	// leadingZeroCount == 0
-	renderU128(digitLen, coeff, ascii, signLen)
+	renderU128(ascii, signLen, digitLen, coeff)
 	iDot := totalLen - digitsRightOfDecimal - 1
 	// The digits after the point move up one byte, by one overlapping copy.
 	b := unsafe.Slice((*byte)(ascii), totalLen)
@@ -533,7 +533,7 @@ func toExponentialString(sign bool, eExp int, coeff u128, digitLen int) string {
 		if sign {
 			writeByte(ascii, 0, ascii_minus)
 		}
-		renderU128(printedDigitLen, coeff, ascii, signLen+decimalPointLen)
+		renderU128(ascii, signLen+decimalPointLen, printedDigitLen, coeff)
 		if decimalPointLen > 0 {
 			writeByte(ascii, signLen, readByte(ascii, signLen+1))
 			writeByte(ascii, signLen+1, ascii_dot)
@@ -615,7 +615,7 @@ func toEngineeringString(sign bool, eExp int, coeff u128, digitLen int) string {
 				decimalPointLen = 1
 			}
 			expAlignZeroCount := min(max(0, 1+fnzExpAdjustment-digitLen), 2)
-			renderU128(digitLen, coeff, ascii, signLen+decimalPointLen)
+			renderU128(ascii, signLen+decimalPointLen, digitLen, coeff)
 
 			if expAlignZeroCount >= 1 {
 				startZeroIdx := signLen + decimalPointLen + digitLen
@@ -664,7 +664,7 @@ func toCoefficientQExpString(sign bool, qExp int, coeff u128, digitLen int) stri
 		if sign {
 			writeByte(ascii, 0, ascii_minus)
 		}
-		renderU128(printedDigitLen, coeff, ascii, signLen)
+		renderU128(ascii, signLen, printedDigitLen, coeff)
 		i := signLen + printedDigitLen
 		writeByte(ascii, i, ascii_E)
 		writeByte(ascii, i+1, expSignByte)
@@ -718,20 +718,20 @@ func eightDigitRange(x d128, formatStyle int) bool {
 // `d128_format`'s string. The routing and the writers are deliberate twins of
 // `d128_format`'s rather than shared with it: sharing them measurably slowed the string
 // entry. A change to the text layout must be made in both.
-func d128_formatInto(x d128, formatStyle int, out []byte) int {
+func d128_formatInto(out []byte, x d128, formatStyle int) int {
 	_ = out[const_FORMAT_INTO_ROOM-1]
 	if eightDigitRange(x, formatStyle) {
-		return renderDecimal8Digits(x, unsafe.Pointer(unsafe.SliceData(out)))
+		return renderDecimal8Digits(unsafe.Pointer(unsafe.SliceData(out)), x)
 	}
 	if sixteenDigitIntegerRange(x, formatStyle) {
-		return renderInteger16Digits(x, unsafe.Pointer(unsafe.SliceData(out)))
+		return renderInteger16Digits(unsafe.Pointer(unsafe.SliceData(out)), x)
 	}
-	return renderDecimalGeneral(x, formatStyle, out)
+	return renderDecimalGeneral(out, x, formatStyle)
 }
 
 // renderDecimal8Digits is d128_formatInto's 8-digit path, a leaf: it writes to p, which
 // has 64 bytes of room.
-func renderDecimal8Digits(x d128, p unsafe.Pointer) int {
+func renderDecimal8Digits(p unsafe.Pointer, x d128) int {
 	s := uint(boolToInt64(d128_signFlag(x)))
 	c := uint64(x.ubdLo64)
 	qExp := d128_qExp(x)
@@ -760,7 +760,7 @@ func renderDecimal8Digits(x d128, p unsafe.Pointer) int {
 // d128_formatInto's paths past the 8-digit and 16-digit integer paths.
 //
 //go:noinline
-func renderDecimalGeneral(x d128, formatStyle int, out []byte) int {
+func renderDecimalGeneral(out []byte, x d128, formatStyle int) int {
 	if (formatStyle == const_FORMAT_AUTO || formatStyle == const_FORMAT_ENGINEERING) && d128_isFinite(x) {
 		c := d128_u128(x)
 		if c.dw1 == 0 {

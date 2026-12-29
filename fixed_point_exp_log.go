@@ -446,7 +446,7 @@ func lnCore(v *fixed192, s *[4]uint64) {
 // lnNear1 (C's lnNear1) sets m to |ln(1 + d * 10^q)| or, when neg, |ln(1 - d * 10^q)|,
 // as m / 2^(the return value), for d * 10^q below 2^-16. The error is below 2^-187 of
 // it.
-func lnNear1(d unsignedInt128, q int, neg bool, m *[4]uint64) int {
+func lnNear1(m *[4]uint64, d unsignedInt128, q int, neg bool) int {
 	var p [7]uint64
 	sh, top := ofDecimal_u64Array(&p, d, q), 6
 	for p[top] == 0 {

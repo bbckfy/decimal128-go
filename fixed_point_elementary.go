@@ -511,7 +511,7 @@ func firstDigit(s *[4]uint64) int {
 // zeros. The error is below 2^-187 of the result.
 func fixedLogNear1(base int, d unsignedInt128, q int, neg bool, rounding round, ctxnull *context) (d128, bool) {
 	var m [4]uint64
-	shift := lnNear1(d, q, neg, &m)
+	shift := lnNear1(&m, d, q, neg)
 	guess := q + digitLen_u128(d.lo, d.hi) - 1
 	if base == const_FIXED_POINT_BASE_2 {
 		divideByLn2(&m)
