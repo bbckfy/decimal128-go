@@ -251,6 +251,10 @@ var const_RECIP_V0 = [256]uint16{
 	1055, 1053, 1051, 1049, 1047, 1044, 1042, 1040, 1038, 1036, 1034, 1032, 1030, 1028, 1026, 1024,
 }
 
+func recip5_64_m(k int) uint64 { return uint64(const_RECIP5_64_M[k&31]) }
+
+func recip5_64_s(k int) uint { return uint(const_RECIP5_64_S[k&31]) & 63 } // & 63: a shift below 64 to the compiler
+
 // inv5pow_128: the inverse of 5^s modulo 2^128 as dwords: index (s<<1) low, (s<<1)|1 high, s in [0, 34].
 func inv5pow_128(i int) uint64 {
 	return uint64(const_INV5POW_128[i&127])
@@ -303,7 +307,3 @@ var const_RECIP5_64_M = [32]int64{
 var const_RECIP5_64_S = [32]uint8{
 	0, 2, 4, 6, 9, 11, 13, 16, 18, 20, 23, 25, 27, 30, 32, 34, 37, 39, 41, 44, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 }
-
-func recip5_64_m(k int) uint64 { return uint64(const_RECIP5_64_M[k&31]) }
-
-func recip5_64_s(k int) uint { return uint(const_RECIP5_64_S[k&31]) & 63 } // & 63: a shift below 64 to the compiler

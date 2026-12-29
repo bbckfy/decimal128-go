@@ -66,14 +66,9 @@ type unroundedResult struct {
 
 // MARK: - Words
 
-// divideBySmallWord (Go's divSmall) returns the quotient and remainder of hi*2^64 + lo
-// by d, for hi < d < 2^32: two machine divisions, where bits.Div64 is many steps.
-func divideBySmallWord(hi, lo, d uint64) (q, r uint64) {
-	t := hi<<32 | lo>>32
-	qh, r := t/d, t%d
-	t = r<<32 | lo&(1<<32-1)
-	return qh<<32 | t/d, t % d
-}
+// binaryExponentAbove (Go's top) returns the exponent of the power of two just above
+// |x|.
+func (x multiWordFloat) binaryExponentAbove() int { return x.binaryExponent + 64*len(x.words) }
 
 // copyWords copies src into dst, which is at least as long and, if the two overlap,
 // starts at or below src. Up to six words are stored one by one, where copy would
@@ -100,10 +95,6 @@ type multiWordFloat struct {
 	binaryExponent int
 	negative       bool
 }
-
-// binaryExponentAbove (Go's top) returns the exponent of the power of two just above
-// |x|.
-func (x multiWordFloat) binaryExponentAbove() int { return x.binaryExponent + 64*len(x.words) }
 
 const (
 	// evaluationStoreWords is the size of decimal128-c's store of an evaluation, and
@@ -435,6 +426,15 @@ func multiplyFloatByWord(a *wordArena, n int, x multiWordFloat, w uint64) multiW
 	z := normalizeIntoWords(r, p, x.binaryExponent, x.negative)
 	a.releaseToMark(m)
 	return z
+}
+
+// divideBySmallWord (Go's divSmall) returns the quotient and remainder of hi*2^64 + lo
+// by d, for hi < d < 2^32: two machine divisions, where bits.Div64 is many steps.
+func divideBySmallWord(hi, lo, d uint64) (q, r uint64) {
+	t := hi<<32 | lo>>32
+	qh, r := t/d, t%d
+	t = r<<32 | lo&(1<<32-1)
+	return qh<<32 | t/d, t % d
 }
 
 // divideFloatByWord is Go's mpDivWord. w must not be zero.
@@ -2171,13 +2171,6 @@ func multiPrecisionRootn128(x unpackedDecimal, n int64) unroundedResult {
 	return evaluateWithRisingPrecision(neg, unpackedDecimal{}, &v)
 }
 
-// multiPrecisionPreferredPowerExponent returns floor(y * q), the preferred exponent of
-// an exact pow(x, y) or powr(x, y) for q = Q(x) (IEEE 754-2019 9.2.2), for a finite y;
-// beyond +-2^24 it is +-2^24 or so, past every exponent.
-func multiPrecisionPreferredPowerExponent(y unpackedDecimal, q int) int64 {
-	return preferredPowerExponent(y, q)
-}
-
 // preferredPowerExponent (Go's prefPow) returns floor(y * q), the preferred exponent
 // of an exact x^y where q is the exponent of x, limited to +-farExp.
 func preferredPowerExponent(y unpackedDecimal, q int) int64 {
@@ -2213,6 +2206,13 @@ func preferredPowerExponent(y unpackedDecimal, q int) int64 {
 		}
 	}
 	return v
+}
+
+// multiPrecisionPreferredPowerExponent returns floor(y * q), the preferred exponent of
+// an exact pow(x, y) or powr(x, y) for q = Q(x) (IEEE 754-2019 9.2.2), for a finite y;
+// beyond +-2^24 it is +-2^24 or so, past every exponent.
+func multiPrecisionPreferredPowerExponent(y unpackedDecimal, q int) int64 {
+	return preferredPowerExponent(y, q)
 }
 
 // multiPrecisionPow128 (Go's powDec) returns x^y from the point where x is finite and

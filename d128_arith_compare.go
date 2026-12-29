@@ -48,12 +48,6 @@ func both_coeff64(x, y d128) bool {
 	return ((x.ubdHi64 | y.ubdHi64) & ((1 << 49) - 1)) == 0
 }
 
-// Whether x and y have equal high words that hold no coefficient bits (the test of
-// d128_add_tte's inline entry): finite, one-word, the same sign and exponent.
-func sameHi64_coeff64(x, y d128) bool {
-	return ((x.ubdHi64 ^ y.ubdHi64) | (x.ubdHi64 << 15)) == 0
-}
-
 // The comparison code for x and y whose high words are equal and hold no coefficient
 // bits: the same sign and exponent, one-word coefficients. The coefficients compare
 // as they are, reversed for a negative sign (two zeros of one sign are equal).
@@ -63,6 +57,12 @@ func cmp_sameHi64(x, y d128) comparison754 {
 	negative := int(x.ubdHi64>>49) & 1
 	order := int(above) - int(below)
 	return const_CMP754_EQ + (order ^ -negative) + negative
+}
+
+// Whether x and y have equal high words that hold no coefficient bits (the test of
+// d128_add_tte's inline entry): finite, one-word, the same sign and exponent.
+func sameHi64_coeff64(x, y d128) bool {
+	return ((x.ubdHi64 ^ y.ubdHi64) | (x.ubdHi64 << 15)) == 0
 }
 
 // cmp754Slow is the compare past the inline test, for the quiet and the

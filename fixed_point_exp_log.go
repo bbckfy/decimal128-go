@@ -211,6 +211,32 @@ func ofDecimal_u64Array(p *[7]uint64, c unsignedInt128, q int) int {
 	return int(const_FIXED_P10_SHIFT[j])
 }
 
+// ofDecimal_fixed64_256 (C's ofDecimal_fixed64_256) sets o to c * 10^q with 256 fraction bits and an integer word,
+// for c * 10^q below 2^64 and q at least -80: exact for q >= 0, else low by less than a
+// last bit.
+func ofDecimal_fixed64_256(o *[5]uint64, c unsignedInt128, q int) {
+	if q >= 0 {
+		o[0], o[1], o[2], o[3] = 0, 0, 0, 0
+		o[4] = c.lo * p10lo(q)
+		return
+	}
+	var p [7]uint64
+	sh := ofDecimal_u64Array(&p, c, q)
+	shr_u64Array(o[:], p[:], sh-256)
+}
+
+// unitOverTen_fixed128 (C's unitOverTen_fixed128) returns floor((2^128 - 1) / 10^m), m from 1
+// to 38: 10^-m in 128 fraction bits, low by less than a bit.
+func unitOverTen_fixed128(m int) fixed128 {
+	a := unsignedInt128{lo: ^uint64(0), hi: ^uint64(0)}
+	if m > 19 {
+		a, _ = divPow10_q128r64_128(a, 19)
+		m -= 19
+	}
+	a, _ = divPow10_q128r64_128(a, m)
+	return a
+}
+
 // expCore (C's expCore) returns e^x for |x| = o, at most 14200, as y 10^k: y has 188
 // fraction bits, its error is below 6 of the last, and it is 1 or a last bit less, to
 // 10. ok is false, never in practice, when r is not below ln 10 as computed. o's
@@ -299,32 +325,6 @@ func expCore(o *[5]uint64, neg bool) (y fixed192, kOut int, ok bool) {
 	am := mul_fixed192(&a, &m)
 	y, _ = add_fixed192(&a, &am)
 	return y, int(k), true
-}
-
-// ofDecimal_fixed64_256 (C's ofDecimal_fixed64_256) sets o to c * 10^q with 256 fraction bits and an integer word,
-// for c * 10^q below 2^64 and q at least -80: exact for q >= 0, else low by less than a
-// last bit.
-func ofDecimal_fixed64_256(o *[5]uint64, c unsignedInt128, q int) {
-	if q >= 0 {
-		o[0], o[1], o[2], o[3] = 0, 0, 0, 0
-		o[4] = c.lo * p10lo(q)
-		return
-	}
-	var p [7]uint64
-	sh := ofDecimal_u64Array(&p, c, q)
-	shr_u64Array(o[:], p[:], sh-256)
-}
-
-// unitOverTen_fixed128 (C's unitOverTen_fixed128) returns floor((2^128 - 1) / 10^m), m from 1
-// to 38: 10^-m in 128 fraction bits, low by less than a bit.
-func unitOverTen_fixed128(m int) fixed128 {
-	a := unsignedInt128{lo: ^uint64(0), hi: ^uint64(0)}
-	if m > 19 {
-		a, _ = divPow10_q128r64_128(a, 19)
-		m -= 19
-	}
-	a, _ = divPow10_q128r64_128(a, m)
-	return a
 }
 
 // expFixed (C's expFixed) returns the same times 10^n or, when less1, minus 1, as its 34

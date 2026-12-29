@@ -333,6 +333,50 @@ func digitLen_u64(c uint64) int {
 	return t + 1 - int(b)
 }
 
+// factorsOf5_64 returns how many times 5 divides n (n != 0) and n without those
+// factors. n is a multiple of 5 exactly when n times the inverse of 5 modulo 2^64
+// is at most floor((2^64 - 1) / 5), and that product is then n / 5.
+func factorsOf5_64(n uint64) (int, uint64) {
+	c := 0
+	for {
+		m := n * 0xCCCCCCCCCCCCCCCD
+		if m > 0x3333333333333333 {
+			return c, n
+		}
+		n, c = m, c+1
+	}
+}
+
+// factorsOf5UpTo_128 returns how many times 5 divides (hi:lo), which is not zero, up
+// to limit: the 128-bit form of factorsOf5_64's test.
+func factorsOf5UpTo_128(lo, hi uint64, limit int) int {
+	c := 0
+	for c < limit {
+		// m = (hi:lo) * (2^128 inverse of 5), modulo 2^128.
+		mh, ml := bits.Mul64(lo, 0xCCCCCCCCCCCCCCCD)
+		mh += lo*0xCCCCCCCCCCCCCCCC + hi*0xCCCCCCCCCCCCCCCD
+		if mh > 0x3333333333333333 || mh == 0x3333333333333333 && ml > 0x3333333333333333 {
+			return c
+		}
+		lo, hi, c = ml, mh, c+1
+	}
+	return c
+}
+
+// divExactPow10_128 returns (hi:lo) / 10^s for a quotient known to be exact, s in
+// [0, 34]: the factor 2^s is a shift, and the factor 5^s a multiply by its inverse
+// modulo 2^128 (inv5pow_128, in PrimitiveTables).
+func divExactPow10_128(lo, hi uint64, s int) (uint64, uint64) {
+	sh := uint(s)
+	lo = lo>>sh | hi<<(64-sh)
+	hi >>= sh
+	i0 := inv5pow_128((s << 1) & 127)
+	i1 := inv5pow_128(((s << 1) | 1) & 127)
+	qh, ql := bits.Mul64(lo, i0)
+	qh += lo*i1 + hi*i0
+	return ql, qh
+}
+
 // d128_divide_rnd is for a caller whose rounding direction is a variable: ties to
 // even takes d128_divide_tte's word paths, every other direction the general body.
 func d128_divide_rnd(x, y d128, rnd round) d128 {
@@ -700,48 +744,4 @@ func remainderNearFnzFnz(x, y d128) d128 {
 		return decimalFNZ_128(sign, e, hr.dw0, hr.dw1)
 	}
 	return remResult(d128_signFlag(x), e, r)
-}
-
-// factorsOf5_64 returns how many times 5 divides n (n != 0) and n without those
-// factors. n is a multiple of 5 exactly when n times the inverse of 5 modulo 2^64
-// is at most floor((2^64 - 1) / 5), and that product is then n / 5.
-func factorsOf5_64(n uint64) (int, uint64) {
-	c := 0
-	for {
-		m := n * 0xCCCCCCCCCCCCCCCD
-		if m > 0x3333333333333333 {
-			return c, n
-		}
-		n, c = m, c+1
-	}
-}
-
-// factorsOf5UpTo_128 returns how many times 5 divides (hi:lo), which is not zero, up
-// to limit: the 128-bit form of factorsOf5_64's test.
-func factorsOf5UpTo_128(lo, hi uint64, limit int) int {
-	c := 0
-	for c < limit {
-		// m = (hi:lo) * (2^128 inverse of 5), modulo 2^128.
-		mh, ml := bits.Mul64(lo, 0xCCCCCCCCCCCCCCCD)
-		mh += lo*0xCCCCCCCCCCCCCCCC + hi*0xCCCCCCCCCCCCCCCD
-		if mh > 0x3333333333333333 || mh == 0x3333333333333333 && ml > 0x3333333333333333 {
-			return c
-		}
-		lo, hi, c = ml, mh, c+1
-	}
-	return c
-}
-
-// divExactPow10_128 returns (hi:lo) / 10^s for a quotient known to be exact, s in
-// [0, 34]: the factor 2^s is a shift, and the factor 5^s a multiply by its inverse
-// modulo 2^128 (inv5pow_128, in PrimitiveTables).
-func divExactPow10_128(lo, hi uint64, s int) (uint64, uint64) {
-	sh := uint(s)
-	lo = lo>>sh | hi<<(64-sh)
-	hi >>= sh
-	i0 := inv5pow_128((s << 1) & 127)
-	i1 := inv5pow_128(((s << 1) | 1) & 127)
-	qh, ql := bits.Mul64(lo, i0)
-	qh += lo*i1 + hi*i0
-	return ql, qh
 }
