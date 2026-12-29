@@ -150,7 +150,7 @@ func TestHashHash64IsFixed(t *testing.T) {
 
 // d128_hash64 agrees with ==: cohort members, both zeros and every NaN hash
 // alike; a few values that differ hash apart.
-func TestHashHash64EqualValuesHashEqual(t *testing.T) {
+func TestHashHash64AgreesWithEquality(t *testing.T) {
 	h := func(s string) uint64 {
 		x, ok := d128_parse(s)
 		if !ok {
